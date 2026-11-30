@@ -404,6 +404,21 @@ The following summarizes the steps to create a notebook that follows the require
    - `"props": { "title": "..." }` *(widget-level - display title only, not chart config)* - Required for all chart types. **Omit entirely** for `viz.markdown` widgets.
    - `"content"` containing `"type": "visualization"`, `"id": "<chart-type>"` (see [Supported Visualization Types](#supported-visualization-types) for all valid values), and `"props": { ... }` *(content-level - chart configuration such as queries, thresholds, axis options)*.
 
+**Where do variables fit in the blob?**
+
+Variables live at Level 1 as a sibling of `content` — they are **not** nested inside the widget structure. In the raw blob the shape is:
+
+```json
+{
+  "type": "declarative",
+  "version": 1,
+  "content": [ ... ],
+  "variables": [ ... ]
+}
+```
+
+However, you **never put `variables` inside the `content` string**. The provider manages `variables` as a separate Terraform attribute and merges it into the blob automatically before writing to the API. Keep your `content` JSON focused on widgets only; define variables via the `variables` attribute on the resource. See [Variables](#variables) for the full field reference and syntax.
+
 ---
 
 ## Supported Visualization Types
