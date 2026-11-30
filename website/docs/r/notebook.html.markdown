@@ -91,22 +91,20 @@ resource "newrelic_notebook" "incident_runbook" {
     }
   JSON
 
-  variables = jsonencode([
-    {
-      from     = "list"
-      name     = "appName"
-      label    = "Application"
-      items    = [{ value = "api-production" }, { value = "api-staging" }]
-      defaults = ["api-production"]
-    },
-    {
-      from        = "query"
-      name        = "host"
-      label       = "Host"
-      nrqlQueries = [{ accountIds = [1234567], query = "SELECT uniques(hostname) FROM SystemSample SINCE 1 hour ago" }]
-      options     = { ignoreTimeRange = true }
-    }
-  ])
+  variables = <<-JSON
+    [
+      {
+        "from": "list", "name": "appName", "label": "Application",
+        "items": [{ "value": "api-production" }, { "value": "api-staging" }],
+        "defaults": ["api-production"]
+      },
+      {
+        "from": "query", "name": "host", "label": "Host",
+        "nrqlQueries": [{ "accountIds": [1234567], "query": "SELECT uniques(hostname) FROM SystemSample SINCE 1 hour ago" }],
+        "options": { "ignoreTimeRange": true }
+      }
+    ]
+  JSON
 }
 ```
 

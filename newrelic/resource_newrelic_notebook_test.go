@@ -636,6 +636,69 @@ func TestAccNewRelicNotebook_RemoveVariables(t *testing.T) {
 	})
 }
 
+// TestAccNewRelicNotebook_VariablesRawJSON verifies that variables supplied as a
+// raw JSON string (not jsonencode) round-trip through create → read → no-drift
+// without any spurious diff, and that switching between raw-JSON and jsonencode
+// representations of the same value also produces no diff.
+func TestAccNewRelicNotebook_VariablesRawJSON(t *testing.T) {
+	rName := fmt.Sprintf("tf-acc-notebook-rawjsonvars-%s", acctest.RandString(5))
+	resourceName := "newrelic_notebook.test"
+
+	// Raw JSON string — same semantic content as the jsonencode variant below.
+	configRaw := fmt.Sprintf(`
+resource "newrelic_notebook" "test" {
+  title   = %q
+  content = %s
+
+  variables = "[{\"from\":\"list\",\"name\":\"env\",\"label\":\"Environment\",\"items\":[{\"value\":\"prod\"},{\"value\":\"staging\"}],\"defaults\":[\"prod\"]}]"
+}
+`, rName, testAccNotebookBaseContent())
+
+	// Semantically identical via jsonencode — must produce no plan change.
+	configJsonencode := fmt.Sprintf(`
+resource "newrelic_notebook" "test" {
+  title   = %q
+  content = %s
+
+  variables = jsonencode([{ from = "list", name = "env", label = "Environment", items = [{ value = "prod" }, { value = "staging" }], defaults = ["prod"] }])
+}
+`, rName, testAccNotebookBaseContent())
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicNotebookDestroy,
+		Steps: []resource.TestStep{
+			// Create with raw JSON string variables.
+			{
+				Config: configRaw,
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNotebookExists(resourceName),
+					resource.TestCheckResourceAttrSet(resourceName, "variables"),
+				),
+			},
+			// No drift with the same raw JSON string.
+			{
+				Config:             configRaw,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: false,
+			},
+			// Switch to jsonencode representation — must also produce no diff.
+			{
+				Config:             configJsonencode,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: false,
+			},
+			// Import round-trip — Read must reconstruct variables without drift.
+			{
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 // TestAccNewRelicNotebook_WithBillboard verifies that a notebook containing
 // billboardSettings, thresholdsWithSeriesOverrides, and nested viz props
 // round-trips through create → read → no-drift without any spurious diff.
