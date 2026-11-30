@@ -369,46 +369,42 @@ resource "newrelic_notebook" "test" {
 }
 
 func testAccNotebookConfigWithQueryVariable(name string, accountID int) string {
+	// Raw JSON heredoc — exercises the string-passthrough path rather than jsonencode.
 	return fmt.Sprintf(`
 resource "newrelic_notebook" "test" {
   title   = %[1]q
   content = %[3]s
 
-  variables = jsonencode([
-    {
-      from            = "query"
-      name            = "appName"
-      label           = "Application"
-      as              = "string"
-      multi           = false
-      ignoreTimeRange = true
-      nrqlQueries     = [
-        {
-          query      = "SELECT uniques(appName) FROM Transaction SINCE 1 hour ago"
-          accountIds = [%[2]d]
-        }
-      ]
-    }
-  ])
+  variables = <<-JSON
+    [
+      {
+        "from": "query",
+        "name": "appName",
+        "label": "Application",
+        "as": "string",
+        "multi": false,
+        "ignoreTimeRange": true,
+        "nrqlQueries": [
+          {
+            "query": "SELECT uniques(appName) FROM Transaction SINCE 1 hour ago",
+            "accountIds": [%[2]d]
+          }
+        ]
+      }
+    ]
+  JSON
 }
 `, name, accountID, testAccNotebookBaseContent())
 }
 
 func testAccNotebookConfigWithInputVariable(name string) string {
+	// Inline raw JSON string — exercises the string-passthrough path rather than jsonencode.
 	return fmt.Sprintf(`
 resource "newrelic_notebook" "test" {
   title   = %[1]q
   content = %[2]s
 
-  variables = jsonencode([
-    {
-      from     = "input"
-      name     = "searchTerm"
-      label    = "Search"
-      as       = "string"
-      defaults = ["default-value"]
-    }
-  ])
+  variables = "[{\"from\":\"input\",\"name\":\"searchTerm\",\"label\":\"Search\",\"as\":\"string\",\"defaults\":[\"default-value\"]}]"
 }
 `, name, testAccNotebookBaseContent())
 }
@@ -462,9 +458,41 @@ resource "newrelic_notebook" "test" {
 
 // ── Variable acceptance tests ─────────────────────────────────────────────────
 
+// testAccNotebookConfigWithListVariableRaw is the same list variable as
+// testAccNotebookConfigWithListVariableUpdated but written as a raw JSON heredoc.
+// Used to verify that switching from jsonencode to raw JSON produces no drift.
+func testAccNotebookConfigWithListVariableRaw(name string) string {
+	return fmt.Sprintf(`
+resource "newrelic_notebook" "test" {
+  title   = %[1]q
+  content = %[2]s
+
+  variables = <<-JSON
+    [
+      {
+        "from": "list",
+        "name": "environment",
+        "label": "Environment",
+        "as": "string",
+        "multi": true,
+        "defaults": ["production", "staging"],
+        "items": [
+          { "value": "production" },
+          { "value": "staging" },
+          { "value": "development" },
+          { "value": "canary" }
+        ]
+      }
+    ]
+  JSON
+}
+`, name, testAccNotebookBaseContent())
+}
+
 // TestAccNewRelicNotebook_WithListVariable covers the full lifecycle of a
-// notebook with a list variable: create, no-drift, update (add item + enable
-// multi), no-drift after update, and import.
+// notebook with a list variable: create (jsonencode), no-drift, update
+// (add item + enable multi), no-drift after update, format-switch to raw JSON
+// heredoc with no drift, and import.
 func TestAccNewRelicNotebook_WithListVariable(t *testing.T) {
 	rName := fmt.Sprintf("tf-acc-notebook-listvar-%s", acctest.RandString(5))
 	resourceName := "newrelic_notebook.test"
@@ -498,6 +526,13 @@ func TestAccNewRelicNotebook_WithListVariable(t *testing.T) {
 			// No drift after update.
 			{
 				Config:             testAccNotebookConfigWithListVariableUpdated(rName),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: false,
+			},
+			// Switch from jsonencode to raw JSON heredoc — same semantic value,
+			// suppressEquivalentNotebookVariables must produce no diff.
+			{
+				Config:             testAccNotebookConfigWithListVariableRaw(rName),
 				PlanOnly:           true,
 				ExpectNonEmptyPlan: false,
 			},
@@ -602,7 +637,8 @@ func TestAccNewRelicNotebook_WithAllVariableTypes(t *testing.T) {
 
 // TestAccNewRelicNotebook_RemoveVariables verifies that removing the variables
 // attribute from an existing notebook removes them from the blob without leaving
-// a spurious diff.
+// a spurious diff. The notebook is created with a raw JSON string variable to
+// also exercise the remove path from the raw-JSON format.
 func TestAccNewRelicNotebook_RemoveVariables(t *testing.T) {
 	rName := fmt.Sprintf("tf-acc-notebook-rmvars-%s", acctest.RandString(5))
 	resourceName := "newrelic_notebook.test"
@@ -612,7 +648,7 @@ func TestAccNewRelicNotebook_RemoveVariables(t *testing.T) {
 		Providers:    testAccProviders,
 		CheckDestroy: testAccCheckNewRelicNotebookDestroy,
 		Steps: []resource.TestStep{
-			// Create with a variable.
+			// Create with a raw JSON inline string variable.
 			{
 				Config: testAccNotebookConfigWithInputVariable(rName),
 				Check: resource.ComposeTestCheckFunc(
