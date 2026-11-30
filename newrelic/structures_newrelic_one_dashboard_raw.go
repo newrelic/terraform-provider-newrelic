@@ -1,7 +1,6 @@
 package newrelic
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -237,28 +236,7 @@ func flattenDashboardRawWidget(in *entities.DashboardWidget) (string, map[string
 
 	out["visualization_id"] = in.Visualization.ID
 	if len(in.RawConfiguration) > 0 {
-		// Strip linkedEntityGuids from the raw configuration when it is already
-		// surfaced via linked_entity_guids. Without this, the API injects the key
-		// into RawConfiguration on create, causing perpetual drift on re-plan.
-		rawCfg := stripLinkedEntityGUIDsFromRawConfig(in.RawConfiguration)
-		out["configuration"] = rawCfg
+		out["configuration"] = string(in.RawConfiguration)
 	}
 	return widgetType, out
-}
-
-// stripLinkedEntityGUIDsFromRawConfig removes the "linkedEntityGuids" key from
-// a raw widget configuration JSON blob. The API injects this key when a widget
-// has linked entities, but Terraform surfaces those as the linked_entity_guids
-// attribute. Keeping it in configuration causes perpetual drift.
-func stripLinkedEntityGUIDsFromRawConfig(raw []byte) string {
-	var m map[string]interface{}
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return string(raw)
-	}
-	delete(m, "linkedEntityGuids")
-	stripped, err := json.Marshal(m)
-	if err != nil {
-		return string(raw)
-	}
-	return string(stripped)
 }
