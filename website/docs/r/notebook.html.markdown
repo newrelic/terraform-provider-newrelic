@@ -222,201 +222,6 @@ The following summarizes the steps to create a notebook that follows the require
 
 ---
 
-## Variables
-
-The `variables` attribute accepts a JSON array of variable objects. Each object must include `name` and `from`; all other fields are optional and passed through to the New Relic Blob API unchanged, so new variable types or fields added by the platform are automatically supported without provider changes.
-
-The most natural way to author variables is as a raw JSON heredoc — the same format the New Relic UI uses when you copy variable definitions:
-
-```hcl
-resource "newrelic_notebook" "example" {
-  title = "Service Health — Parameterized"
-
-  content = <<-JSON
-    {
-      "type": "declarative",
-      "version": 1,
-      "content": [{
-        "type": "container",
-        "props": { "layout": "stack" },
-        "content": [{
-          "type": "widget",
-          "props": { "title": "Requests per minute" },
-          "content": {
-            "type": "visualization",
-            "id": "viz.line",
-            "props": {
-              "nrqlQueries": [{
-                "accountIds": [1234567],
-                "query": "SELECT rate(count(*), 1 minute) FROM Transaction WHERE appName = '{{appName}}' TIMESERIES 5 minutes SINCE 3 hours ago"
-              }]
-            }
-          }
-        }]
-      }]
-    }
-  JSON
-
-  variables = <<-JSON
-    [
-      {
-        "from": "list",
-        "name": "appName",
-        "label": "Application",
-        "defaults": ["checkout"],
-        "items": [
-          { "value": "checkout" },
-          { "value": "payments" },
-          { "value": "inventory" }
-        ]
-      },
-      {
-        "from": "query",
-        "name": "host",
-        "label": "Host",
-        "ignoreTimeRange": true,
-        "nrqlQueries": [{
-          "accountIds": [1234567],
-          "query": "SELECT uniques(hostname) FROM SystemSample SINCE 1 hour ago"
-        }]
-      },
-      {
-        "from": "input",
-        "name": "filter",
-        "label": "Custom filter",
-        "defaults": ["error"]
-      }
-    ]
-  JSON
-}
-```
-
-The provider performs two validations on the `variables` value:
-
-1. The value must be a valid JSON array.
-2. Each entry must be a JSON object with a non-empty `name` and a `from` value of `"list"`, `"query"`, or `"input"`.
-
-All other fields are accepted without validation and forwarded to the API as-is.
-
-### Common fields (all variable types)
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `name` | string | **Yes** | The variable identifier. Referenced in widget queries as `{{name}}`. |
-| `from` | string | **Yes** | Variable type: `"list"`, `"query"`, or `"input"`. |
-| `label` | string | No | Display name shown in the variables bar. Defaults to `""`. |
-| `as` | string | No | How the value is substituted in NRQL. One of `"string"` (default), `"number"`, `"identifier"`. |
-| `hidden` | bool | No | When `true`, hides the variable from the bar but still injects it into queries. Defaults to `false`. |
-| `omit` | bool | No | When `true`, the variable is not injected into queries at all. Defaults to `false`. |
-| `defaults` | array | No | Default values pre-selected when the notebook loads. Use `["*"]` for "Select all" on multi-value variables. |
-| `multi` | bool | No | Enables multi-value selection (list and query types). Defaults to `false`. |
-| `deferExecution` | bool | No | Shows an Apply button when multi-selecting instead of applying each change immediately. Defaults to `true`. |
-
-### `from = "list"` fields
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `items` | array | **Yes** | Static dropdown choices. Each entry is an object with a `value` string field. |
-| `multi` | bool | No | Enables multi-value selection. |
-| `deferExecution` | bool | No | Shows Apply button on multi-select. |
-
-Example:
-
-```hcl
-variables = <<-JSON
-  [
-    {
-      "from": "list",
-      "name": "environment",
-      "label": "Environment",
-      "as": "string",
-      "multi": true,
-      "defaults": ["production"],
-      "items": [
-        { "value": "production" },
-        { "value": "staging" },
-        { "value": "development" }
-      ]
-    }
-  ]
-JSON
-```
-
-### `from = "query"` fields
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `nrqlQueries` | array | **Yes** | NRQL queries that populate variable choices. Each entry requires `query` (string) and `accountIds` (array of ints). |
-| `ignoreTimeRange` | bool | No | When `true` (default), the variable query ignores the notebook time picker. Set to `false` to respect the current time window. |
-| `multi` | bool | No | Enables multi-value selection. |
-| `deferExecution` | bool | No | Shows Apply button on multi-select. |
-
-Example:
-
-```hcl
-variables = <<-JSON
-  [
-    {
-      "from": "query",
-      "name": "appName",
-      "label": "Application",
-      "ignoreTimeRange": true,
-      "multi": false,
-      "nrqlQueries": [
-        {
-          "query": "SELECT uniques(appName) FROM Transaction SINCE 1 hour ago",
-          "accountIds": [1234567]
-        }
-      ]
-    }
-  ]
-JSON
-```
-
-### `from = "input"` fields
-
-Input variables render as a free-text field in the variables bar. There are no type-specific required fields beyond `name` and `from`.
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `defaults` | array | No | Pre-filled default text. Supply a single-element array, e.g. `["my default value"]`. |
-| `as` | string | No | `"string"` (default), `"number"`, or `"identifier"`. |
-
-Example:
-
-```hcl
-variables = <<-JSON
-  [
-    {
-      "from": "input",
-      "name": "searchTerm",
-      "label": "Search Term",
-      "defaults": ["error"]
-    }
-  ]
-JSON
-```
-
-### `jsonencode` as an alternative
-
-If you prefer HCL expressions — for example to interpolate Terraform variables directly into `defaults` or `items` — you can use `jsonencode([...])` instead of a heredoc:
-
-```hcl
-variables = jsonencode([
-  {
-    from     = "list"
-    name     = "environment"
-    label    = "Environment"
-    defaults = [var.default_environment]
-    items    = [for env in var.environments : { value = env }]
-  }
-])
-```
-
-The provider normalizes both forms during plan comparison, so switching between them does not produce a spurious diff.
-
----
-
 ## Supported Visualization Types
 
 The `id` field inside a widget's `content` object identifies which chart type to render. The following visualization types are supported:
@@ -1760,6 +1565,201 @@ Used with `viz.billboard` to control color coding for the displayed metric value
 | `10800000` | 3 hours |
 | `43200000` | 12 hours |
 | `86400000` | 24 hours |
+
+---
+
+## Variables
+
+The `variables` attribute accepts a JSON array of variable objects. Each object must include `name` and `from`; all other fields are optional and passed through to the New Relic Blob API unchanged, so new variable types or fields added by the platform are automatically supported without provider changes.
+
+The most natural way to author variables is as a raw JSON heredoc — the same format the New Relic UI uses when you copy variable definitions:
+
+```hcl
+resource "newrelic_notebook" "example" {
+  title = "Service Health — Parameterized"
+
+  content = <<-JSON
+    {
+      "type": "declarative",
+      "version": 1,
+      "content": [{
+        "type": "container",
+        "props": { "layout": "stack" },
+        "content": [{
+          "type": "widget",
+          "props": { "title": "Requests per minute" },
+          "content": {
+            "type": "visualization",
+            "id": "viz.line",
+            "props": {
+              "nrqlQueries": [{
+                "accountIds": [1234567],
+                "query": "SELECT rate(count(*), 1 minute) FROM Transaction WHERE appName = '{{appName}}' TIMESERIES 5 minutes SINCE 3 hours ago"
+              }]
+            }
+          }
+        }]
+      }]
+    }
+  JSON
+
+  variables = <<-JSON
+    [
+      {
+        "from": "list",
+        "name": "appName",
+        "label": "Application",
+        "defaults": ["checkout"],
+        "items": [
+          { "value": "checkout" },
+          { "value": "payments" },
+          { "value": "inventory" }
+        ]
+      },
+      {
+        "from": "query",
+        "name": "host",
+        "label": "Host",
+        "ignoreTimeRange": true,
+        "nrqlQueries": [{
+          "accountIds": [1234567],
+          "query": "SELECT uniques(hostname) FROM SystemSample SINCE 1 hour ago"
+        }]
+      },
+      {
+        "from": "input",
+        "name": "filter",
+        "label": "Custom filter",
+        "defaults": ["error"]
+      }
+    ]
+  JSON
+}
+```
+
+The provider performs two validations on the `variables` value:
+
+1. The value must be a valid JSON array.
+2. Each entry must be a JSON object with a non-empty `name` and a `from` value of `"list"`, `"query"`, or `"input"`.
+
+All other fields are accepted without validation and forwarded to the API as-is.
+
+### Common fields (all variable types)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | **Yes** | The variable identifier. Referenced in widget queries as `{{name}}`. |
+| `from` | string | **Yes** | Variable type: `"list"`, `"query"`, or `"input"`. |
+| `label` | string | No | Display name shown in the variables bar. Defaults to `""`. |
+| `as` | string | No | How the value is substituted in NRQL. One of `"string"` (default), `"number"`, `"identifier"`. |
+| `hidden` | bool | No | When `true`, hides the variable from the bar but still injects it into queries. Defaults to `false`. |
+| `omit` | bool | No | When `true`, the variable is not injected into queries at all. Defaults to `false`. |
+| `defaults` | array | No | Default values pre-selected when the notebook loads. Use `["*"]` for "Select all" on multi-value variables. |
+| `multi` | bool | No | Enables multi-value selection (list and query types). Defaults to `false`. |
+| `deferExecution` | bool | No | Shows an Apply button when multi-selecting instead of applying each change immediately. Defaults to `true`. |
+
+### `from = "list"` fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `items` | array | **Yes** | Static dropdown choices. Each entry is an object with a `value` string field. |
+| `multi` | bool | No | Enables multi-value selection. |
+| `deferExecution` | bool | No | Shows Apply button on multi-select. |
+
+Example:
+
+```hcl
+variables = <<-JSON
+  [
+    {
+      "from": "list",
+      "name": "environment",
+      "label": "Environment",
+      "as": "string",
+      "multi": true,
+      "defaults": ["production"],
+      "items": [
+        { "value": "production" },
+        { "value": "staging" },
+        { "value": "development" }
+      ]
+    }
+  ]
+JSON
+```
+
+### `from = "query"` fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `nrqlQueries` | array | **Yes** | NRQL queries that populate variable choices. Each entry requires `query` (string) and `accountIds` (array of ints). |
+| `ignoreTimeRange` | bool | No | When `true` (default), the variable query ignores the notebook time picker. Set to `false` to respect the current time window. |
+| `multi` | bool | No | Enables multi-value selection. |
+| `deferExecution` | bool | No | Shows Apply button on multi-select. |
+
+Example:
+
+```hcl
+variables = <<-JSON
+  [
+    {
+      "from": "query",
+      "name": "appName",
+      "label": "Application",
+      "ignoreTimeRange": true,
+      "multi": false,
+      "nrqlQueries": [
+        {
+          "query": "SELECT uniques(appName) FROM Transaction SINCE 1 hour ago",
+          "accountIds": [1234567]
+        }
+      ]
+    }
+  ]
+JSON
+```
+
+### `from = "input"` fields
+
+Input variables render as a free-text field in the variables bar. There are no type-specific required fields beyond `name` and `from`.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `defaults` | array | No | Pre-filled default text. Supply a single-element array, e.g. `["my default value"]`. |
+| `as` | string | No | `"string"` (default), `"number"`, or `"identifier"`. |
+
+Example:
+
+```hcl
+variables = <<-JSON
+  [
+    {
+      "from": "input",
+      "name": "searchTerm",
+      "label": "Search Term",
+      "defaults": ["error"]
+    }
+  ]
+JSON
+```
+
+### `jsonencode` as an alternative
+
+If you prefer HCL expressions — for example to interpolate Terraform variables directly into `defaults` or `items` — you can use `jsonencode([...])` instead of a heredoc:
+
+```hcl
+variables = jsonencode([
+  {
+    from     = "list"
+    name     = "environment"
+    label    = "Environment"
+    defaults = [var.default_environment]
+    items    = [for env in var.environments : { value = env }]
+  }
+])
+```
+
+The provider normalizes both forms during plan comparison, so switching between them does not produce a spurious diff.
 
 ---
 
