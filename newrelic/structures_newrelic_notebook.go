@@ -156,8 +156,8 @@ func customizeNotebookDiff(_ context.Context, d *schema.ResourceDiff, _ interfac
 		}
 	}
 
-	// Validate the variables JSON string when it is new or changed.
-	if rawVars, ok := d.GetOk("variables"); ok && (d.HasChange("variables") || rawVars.(string) != "") {
+	// Validate variables whenever the attribute is set and non-empty.
+	if rawVars, ok := d.GetOk("variables"); ok {
 		allErrs = append(allErrs, checkNotebookVariablesJSON(rawVars.(string))...)
 	}
 

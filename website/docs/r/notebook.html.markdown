@@ -53,7 +53,7 @@ resource "newrelic_notebook" "incident_runbook" {
                   "nrqlQueries": [
                     {
                       "accountIds": [1234567],
-                      "query": "SELECT percentage(count(*), WHERE httpResponseCode >= 400) AS 'Error Rate %' FROM Transaction WHERE appName = 'api-production' SINCE 1 hour ago"
+                      "query": "SELECT percentage(count(*), WHERE httpResponseCode >= 400) AS 'Error Rate %' FROM Transaction WHERE appName = '{{environment}}' SINCE 1 hour ago"
                     }
                   ],
                   "thresholdsWithSeriesOverrides": {
@@ -76,7 +76,7 @@ resource "newrelic_notebook" "incident_runbook" {
                   "nrqlQueries": [
                     {
                       "accountIds": [1234567],
-                      "query": "SELECT percentage(count(*), WHERE httpResponseCode >= 400) FROM Transaction WHERE appName = 'api-production' TIMESERIES 1 minute SINCE 1 hour ago"
+                      "query": "SELECT percentage(count(*), WHERE httpResponseCode >= 400) FROM Transaction WHERE appName = '{{environment}}' TIMESERIES 1 minute SINCE 1 hour ago"
                     }
                   ],
                   "legend":    { "enabled": true },
@@ -94,14 +94,14 @@ resource "newrelic_notebook" "incident_runbook" {
   variables = <<-JSON
     [
       {
-        "from": "list", "name": "appName", "label": "Application",
-        "items": [{ "value": "api-production" }, { "value": "api-staging" }],
-        "defaults": ["api-production"]
-      },
-      {
-        "from": "query", "name": "host", "label": "Host",
-        "nrqlQueries": [{ "accountIds": [1234567], "query": "SELECT uniques(hostname) FROM SystemSample SINCE 1 hour ago" }],
-        "options": { "ignoreTimeRange": true }
+        "from": "list",
+        "name": "environment",
+        "label": "Environment",
+        "defaults": ["api-production"],
+        "items": [
+          { "value": "api-production" },
+          { "value": "api-staging" }
+        ]
       }
     ]
   JSON
@@ -120,66 +120,68 @@ The following arguments are supported:
 
 The `variables` attribute accepts a JSON array of variable objects. Each object must include `name` and `from`; all other fields are optional and passed through to the New Relic Blob API unchanged, so new variable types or fields added by the platform are automatically supported without provider changes.
 
+The most natural way to author variables is as a raw JSON heredoc — the same format the New Relic UI uses when you copy variable definitions:
+
 ```hcl
 resource "newrelic_notebook" "example" {
   title = "Service Health — Parameterized"
 
-  content = jsonencode({
-    type    = "declarative"
-    version = 1
-    content = [{
-      type  = "container"
-      props = { layout = "stack" }
-      content = [{
-        type    = "widget"
-        props   = { title = "Requests per minute" }
-        content = {
-          type = "visualization"
-          id   = "viz.line"
-          props = {
-            nrqlQueries = [{
-              accountIds = [1234567]
-              query      = "SELECT rate(count(*), 1 minute) FROM Transaction WHERE appName = '{{appName}}' TIMESERIES 5 minutes SINCE 3 hours ago"
-            }]
+  content = <<-JSON
+    {
+      "type": "declarative",
+      "version": 1,
+      "content": [{
+        "type": "container",
+        "props": { "layout": "stack" },
+        "content": [{
+          "type": "widget",
+          "props": { "title": "Requests per minute" },
+          "content": {
+            "type": "visualization",
+            "id": "viz.line",
+            "props": {
+              "nrqlQueries": [{
+                "accountIds": [1234567],
+                "query": "SELECT rate(count(*), 1 minute) FROM Transaction WHERE appName = '{{appName}}' TIMESERIES 5 minutes SINCE 3 hours ago"
+              }]
+            }
           }
-        }
+        }]
       }]
-    }]
-  })
+    }
+  JSON
 
-  variables = jsonencode([
-    # List variable — static dropdown
-    {
-      from     = "list"
-      name     = "region"
-      label    = "Region"
-      defaults = ["us-east-1"]
-      items    = [
-        { value = "us-east-1" },
-        { value = "us-west-2" },
-        { value = "eu-west-1" },
-      ]
-    },
-    # Query variable — dynamic dropdown populated from NRQL
-    {
-      from            = "query"
-      name            = "appName"
-      label           = "Application"
-      ignoreTimeRange = true
-      nrqlQueries     = [
-        {
-          query      = "SELECT uniques(appName) FROM Transaction SINCE 1 hour ago"
-          accountIds = [1234567]
-        }
-      ]
-    },
-    # Input variable — free-text field
-    {
-      from  = "input"
-      name  = "filter"
-      label = "Custom filter"
-    },
-  ])
+  variables = <<-JSON
+    [
+      {
+        "from": "list",
+        "name": "appName",
+        "label": "Application",
+        "defaults": ["checkout"],
+        "items": [
+          { "value": "checkout" },
+          { "value": "payments" },
+          { "value": "inventory" }
+        ]
+      },
+      {
+        "from": "query",
+        "name": "host",
+        "label": "Host",
+        "ignoreTimeRange": true,
+        "nrqlQueries": [{
+          "accountIds": [1234567],
+          "query": "SELECT uniques(hostname) FROM SystemSample SINCE 1 hour ago"
+        }]
+      },
+      {
+        "from": "input",
+        "name": "filter",
+        "label": "Custom filter",
+        "defaults": ["error"]
+      }
+    ]
+  JSON
 }
 ```
 
@@ -215,21 +217,23 @@ All other fields are accepted without validation and forwarded to the API as-is.
 Example:
 
 ```hcl
-variables = jsonencode([
-  {
-    from     = "list"
-    name     = "environment"
-    label    = "Environment"
-    as       = "string"
-    multi    = true
-    defaults = ["production"]
-    items    = [
-      { value = "production" },
-      { value = "staging" },
-      { value = "development" },
-    ]
-  }
-])
+variables = <<-JSON
+  [
+    {
+      "from": "list",
+      "name": "environment",
+      "label": "Environment",
+      "as": "string",
+      "multi": true,
+      "defaults": ["production"],
+      "items": [
+        { "value": "production" },
+        { "value": "staging" },
+        { "value": "development" }
+      ]
+    }
+  ]
+JSON
 ```
 
 #### `from = "query"` fields
@@ -244,21 +248,23 @@ variables = jsonencode([
 Example:
 
 ```hcl
-variables = jsonencode([
-  {
-    from            = "query"
-    name            = "appName"
-    label           = "Application"
-    ignoreTimeRange = true
-    multi           = false
-    nrqlQueries     = [
-      {
-        query      = "SELECT uniques(appName) FROM Transaction SINCE 1 hour ago"
-        accountIds = [1234567]
-      }
-    ]
-  }
-])
+variables = <<-JSON
+  [
+    {
+      "from": "query",
+      "name": "appName",
+      "label": "Application",
+      "ignoreTimeRange": true,
+      "multi": false,
+      "nrqlQueries": [
+        {
+          "query": "SELECT uniques(appName) FROM Transaction SINCE 1 hour ago",
+          "accountIds": [1234567]
+        }
+      ]
+    }
+  ]
+JSON
 ```
 
 #### `from = "input"` fields
@@ -273,30 +279,32 @@ Input variables render as a free-text field in the variables bar. There are no t
 Example:
 
 ```hcl
-variables = jsonencode([
-  {
-    from     = "input"
-    name     = "searchTerm"
-    label    = "Search Term"
-    defaults = ["error"]
-  }
-])
+variables = <<-JSON
+  [
+    {
+      "from": "input",
+      "name": "searchTerm",
+      "label": "Search Term",
+      "defaults": ["error"]
+    }
+  ]
+JSON
 ```
 
-#### Using `jsonencode` vs raw JSON strings
+#### `jsonencode` as an alternative
 
-Both forms are equivalent and produce no diff:
+If you prefer HCL expressions — for example to interpolate Terraform variables directly into `defaults` or `items` — you can use `jsonencode([...])` instead of a heredoc:
 
 ```hcl
-# jsonencode expression (recommended for readability)
 variables = jsonencode([
-  { from = "input", name = "filter", label = "Filter" }
+  {
+    from     = "list"
+    name     = "environment"
+    label    = "Environment"
+    defaults = [var.default_environment]
+    items    = [for env in var.environments : { value = env }]
+  }
 ])
-
-# Raw JSON string (useful when sourcing from a file or data source)
-variables = <<-JSON
-  [{"from":"input","name":"filter","label":"Filter"}]
-JSON
 ```
 
 The provider normalizes both forms during plan comparison, so switching between them does not produce a spurious diff.
@@ -375,6 +383,7 @@ A notebook body is a JSON document with a fixed three-level structure. The first
     * `type` must always be `"declarative"`.
     * `version` must always be the integer `1`.
     * `content` is an array containing exactly **one** container object (Level 2). The New Relic Notebooks UI only renders the first container - place all widgets inside it.
+    * `variables` — when present in the raw blob — sits here as a sibling of `content`, not inside the widget tree. In Terraform you never write this key into your `content` string; use the separate `variables` attribute instead and the provider merges it into the blob automatically. See [Variables](#variables).
 
   * **Level 2 - Container (fixed)**
     * `type` must always be `"container"`.
@@ -403,21 +412,6 @@ The following summarizes the steps to create a notebook that follows the require
    - `"type": "widget"` - always.
    - `"props": { "title": "..." }` *(widget-level - display title only, not chart config)* - Required for all chart types. **Omit entirely** for `viz.markdown` widgets.
    - `"content"` containing `"type": "visualization"`, `"id": "<chart-type>"` (see [Supported Visualization Types](#supported-visualization-types) for all valid values), and `"props": { ... }` *(content-level - chart configuration such as queries, thresholds, axis options)*.
-
-**Where do variables fit in the blob?**
-
-Variables live at Level 1 as a sibling of `content` — they are **not** nested inside the widget structure. In the raw blob the shape is:
-
-```json
-{
-  "type": "declarative",
-  "version": 1,
-  "content": [ ... ],
-  "variables": [ ... ]
-}
-```
-
-However, you **never put `variables` inside the `content` string**. The provider manages `variables` as a separate Terraform attribute and merges it into the blob automatically before writing to the API. Keep your `content` JSON focused on widgets only; define variables via the `variables` attribute on the resource. See [Variables](#variables) for the full field reference and syntax.
 
 ---
 
