@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/newrelic/newrelic-client-go/v2/newrelic"
 	"github.com/newrelic/newrelic-client-go/v2/pkg/alerts"
 	"github.com/newrelic/newrelic-client-go/v2/pkg/errors"
 )
@@ -131,6 +132,12 @@ func termSchemaDeprecated() *schema.Resource {
 }
 
 func resourceNewRelicNrqlAlertCondition() *schema.Resource {
+	r := resourceNewRelicNrqlAlertConditionWithoutTemplates()
+	addNrqlAlertConditionTemplateSchema(r.Schema)
+	return r
+}
+
+func resourceNewRelicNrqlAlertConditionWithoutTemplates() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: resourceNewRelicNrqlAlertConditionCreate,
 		ReadContext:   resourceNewRelicNrqlAlertConditionRead,
@@ -468,12 +475,62 @@ func resourceNewRelicNrqlAlertCondition() *schema.Resource {
 			},
 		},
 		Timeouts: &schema.ResourceTimeout{
-			Create: schema.DefaultTimeout(30 * time.Second),
+			// Creating a condition from a template waits for its thresholds to be generated, for longer than
+			// New Relic allows the create request to run, so the last poll sees the request's final status.
+			Create: schema.DefaultTimeout(nrqlConditionDefaultCreateTimeout),
 		},
 	}
 }
 
+const (
+	// nrqlConditionDefaultCreateTimeout is the resource's create timeout when the configuration sets none.
+	nrqlConditionDefaultCreateTimeout = 10 * time.Minute
+	// nrqlConditionCreateReadTimeout limits the wait for a new condition to be readable, unless the
+	// configuration sets a create timeout for a condition without a template.
+	nrqlConditionCreateReadTimeout = 30 * time.Second
+)
+
+// nrqlConditionCreateReadTimeoutFor returns how long create waits for a new condition without a template
+// to be readable: the configuration's create timeout, or 30 seconds when it sets none. The default create
+// timeout is sized for a create from a template, which waits for its thresholds to be generated. A
+// configured timeout equal to that default can't be told apart from none, so it gets 30 seconds too.
+func nrqlConditionCreateReadTimeoutFor(d *schema.ResourceData) time.Duration {
+	if timeout := d.Timeout(schema.TimeoutCreate); timeout != nrqlConditionDefaultCreateTimeout {
+		return timeout
+	}
+	return nrqlConditionCreateReadTimeout
+}
+
+// awaitNrqlConditionReadable reads a new condition, retrying while it's not found yet: a read right
+// after the write may not see it.
+func awaitNrqlConditionReadable(
+	ctx context.Context,
+	client *newrelic.NewRelic,
+	accountID int,
+	conditionID int,
+	timeout time.Duration,
+) (*alerts.NrqlAlertCondition, error) {
+	var condition *alerts.NrqlAlertCondition
+	err := resource.RetryContext(ctx, timeout, func() *resource.RetryError {
+		var err error
+		condition, err = client.Alerts.GetNrqlConditionQueryWithContext(ctx, accountID, strconv.Itoa(conditionID))
+		if err != nil {
+			if _, ok := err.(*errors.NotFound); ok {
+				return resource.RetryableError(fmt.Errorf("nrql condition was not created"))
+			}
+			return resource.NonRetryableError(err)
+		}
+
+		return nil
+	})
+	return condition, err
+}
+
 func resourceNewRelicNrqlAlertConditionCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	if hasNrqlConditionTemplate(d) {
+		return resourceNewRelicNrqlAlertConditionCreateFromTemplate(ctx, d, meta)
+	}
+
 	providerConfig := meta.(*ProviderConfig)
 	client := providerConfig.NewClient
 
@@ -538,18 +595,7 @@ func resourceNewRelicNrqlAlertConditionCreate(ctx context.Context, d *schema.Res
 		return diag.FromErr(err)
 	}
 
-	retryErr := resource.RetryContext(ctx, d.Timeout(schema.TimeoutCreate), func() *resource.RetryError {
-		condition, err = client.Alerts.GetNrqlConditionQueryWithContext(ctx, accountID, strconv.Itoa(conditionID))
-		if err != nil {
-			if _, ok := err.(*errors.NotFound); ok {
-				return resource.RetryableError(fmt.Errorf("nrql condition was not created"))
-			}
-			return resource.NonRetryableError(err)
-		}
-
-		return nil
-	})
-
+	condition, retryErr := awaitNrqlConditionReadable(ctx, client, accountID, conditionID, nrqlConditionCreateReadTimeoutFor(d))
 	if retryErr != nil {
 		return diag.FromErr(retryErr)
 	}
@@ -592,7 +638,13 @@ func resourceNewRelicNrqlAlertConditionRead(ctx context.Context, d *schema.Resou
 		return diag.FromErr(err)
 	}
 
-	return diag.FromErr(flattenNrqlAlertCondition(accountID, nrqlCondition, d))
+	// nrqlCondition doesn't return a term's threshold_generation or user_defined_threshold, so flattening
+	// the terms read would clear them. Read keeps the values last applied.
+	templateTerms := readTemplateTermState(d)
+	if err := flattenNrqlAlertCondition(accountID, nrqlCondition, d); err != nil {
+		return diag.FromErr(err)
+	}
+	return diag.FromErr(restoreTemplateTermState(d, templateTerms))
 }
 
 func resourceNewRelicNrqlAlertConditionUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
