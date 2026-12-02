@@ -260,18 +260,12 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				// Set tooltip
 				rawConfiguration.Tooltip = expandDashboardWidgetConfigurationTooltipInput(d, pageIndex, widgetIndex)
 
-				// Set chart styles (area widget supports both line_interpolation and gradient)
-				lineStyles := expandDashboardWidgetChartStylesLineInterpolation(v.(map[string]interface{}))
-				gradientStyles := expandDashboardWidgetChartStylesGradient(v.(map[string]interface{}))
-				if lineStyles != nil || gradientStyles != nil {
-					rawConfiguration.ChartStyles = &dashboards.DashboardWidgetChartStyles{}
-					if lineStyles != nil {
-						rawConfiguration.ChartStyles.LineInterpolation = lineStyles.LineInterpolation
-					}
-					if gradientStyles != nil {
-						rawConfiguration.ChartStyles.Gradient = gradientStyles.Gradient
-					}
-				}
+				// Set chart styles (area supports lineInterpolation, gradient, pointTypes)
+				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesFull(v.(map[string]interface{}))
+
+				// Set chart types
+				rawConfiguration.ChartTypes = expandDashboardWidgetChartTypes(v.(map[string]interface{}), "chart_types")
+				rawConfiguration.UnstableChartTypes = expandDashboardWidgetChartTypes(v.(map[string]interface{}), "unstable_chart_types")
 
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
 				if err != nil {
@@ -404,8 +398,12 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				// Set tooltip
 				rawConfiguration.Tooltip = expandDashboardWidgetConfigurationTooltipInput(d, pageIndex, widgetIndex)
 
-				// Set chart styles
-				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesLineInterpolation(v.(map[string]interface{}))
+				// Set chart styles (line supports lineInterpolation, lineWidths, pointTypes)
+				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesFull(v.(map[string]interface{}))
+
+				// Set chart types
+				rawConfiguration.ChartTypes = expandDashboardWidgetChartTypes(v.(map[string]interface{}), "chart_types")
+				rawConfiguration.UnstableChartTypes = expandDashboardWidgetChartTypes(v.(map[string]interface{}), "unstable_chart_types")
 
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
 				if err != nil {
@@ -460,10 +458,12 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 
 				// Set thresholds
 				rawConfiguration.Thresholds = expandDashboardTableWidgetConfigurationThresholdInput(d, pageIndex, widgetIndex)
-				// Set initalSorting
+				// Set initialSorting
 				rawConfiguration.InitialSorting = expandDashboardTableWidgetConfigInitialSortingInput(v.(map[string]interface{}))
 				// Set data formatting
 				rawConfiguration.DataFormat = expandDashboardTableWidgetConfigDataFormatInput(v.(map[string]interface{}))
+				// Set hidden columns
+				rawConfiguration.HiddenColumns = expandDashboardWidgetHiddenColumns(v.(map[string]interface{}))
 
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
 				if err != nil {
@@ -505,6 +505,24 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				page.Widgets = append(page.Widgets, *widget)
 			}
 		}
+		if widgets, ok := p["widget_treemap"]; ok {
+			for _, v := range widgets.([]interface{}) {
+				widget, rawConfiguration, err := expandDashboardWidgetInput(v.(map[string]interface{}), meta, "viz.treemap")
+				if err != nil {
+					return nil, err
+				}
+
+				// treemap colors include group_color_mode — override colors expanded by base
+				*rawConfiguration = expandDashboardWidgetColorsTreemapInput(v.(map[string]interface{}), *rawConfiguration)
+
+				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
+				if err != nil {
+					return nil, err
+				}
+
+				page.Widgets = append(page.Widgets, *widget)
+			}
+		}
 		if widgets, ok := p["widget_stacked_bar"]; ok {
 			for widgetIndex, v := range widgets.([]interface{}) {
 				// Get generic properties set
@@ -516,8 +534,12 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				// Set tooltip
 				rawConfiguration.Tooltip = expandDashboardWidgetConfigurationTooltipInput(d, pageIndex, widgetIndex)
 
-				// Set chart styles
-				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesGradient(v.(map[string]interface{}))
+				// Set chart styles (stacked_bar supports gradient)
+				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesFull(v.(map[string]interface{}))
+
+				// Set chart types
+				rawConfiguration.ChartTypes = expandDashboardWidgetChartTypes(v.(map[string]interface{}), "chart_types")
+				rawConfiguration.UnstableChartTypes = expandDashboardWidgetChartTypes(v.(map[string]interface{}), "unstable_chart_types")
 
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
 				if err != nil {
@@ -771,6 +793,12 @@ func expandDashboardWidgetInput(w map[string]interface{}, meta interface{}, visu
 	if i, ok := w["title"]; ok {
 		widget.Title = i.(string)
 	}
+	if i, ok := w["description"]; ok {
+		widget.Description = i.(string)
+	}
+	if i, ok := w["link"]; ok {
+		widget.LinkedURL = i.(string)
+	}
 
 	if i, ok := w["linked_entity_guids"]; ok {
 		widget.LinkedEntityGUIDs = expandLinkedEntityGUIDs(i.([]interface{}))
@@ -860,6 +888,11 @@ func expandDashboardWidgetYAxisAttributesVizClassified(w map[string]interface{},
 
 func expandDashboardWidgetYAxisLeft(w map[string]interface{}) dashboards.DashboardWidgetYAxisLeft {
 	var l dashboards.DashboardWidgetYAxisLeft
+	if q, ok := w["y_axis_left_scale"]; ok {
+		if scale := q.(string); scale != "" {
+			l.Scale = scale
+		}
+	}
 	if q, ok := w["y_axis_left_zero"]; ok {
 		yAxisZero := q.(bool)
 		l.Zero = &yAxisZero
@@ -905,6 +938,12 @@ func expandDashboardWidgetYAxisRight(w map[string]interface{}) dashboards.Dashbo
 		if dashboardYAxisRightZeroInInput, dashboardYAxisRightZeroInInputOk := dashboardYAxisRightInInput["y_axis_right_zero"]; dashboardYAxisRightZeroInInputOk {
 			dashboardYAxisRightZeroInInputBoolean := dashboardYAxisRightZeroInInput.(bool)
 			dashboardYAxisRightToBeAdded.Zero = &dashboardYAxisRightZeroInInputBoolean
+		}
+
+		if yAxisRightScale, yAxisRightScaleOk := dashboardYAxisRightInInput["y_axis_right_scale"]; yAxisRightScaleOk {
+			if scale := yAxisRightScale.(string); scale != "" {
+				dashboardYAxisRightToBeAdded.Scale = scale
+			}
 		}
 
 		// if "y_axis_right_series" exists in the map derived from "y_axis_right" (above), fetch the value assigned to
@@ -1011,7 +1050,9 @@ func expandDashboardWidgetColorsInput(w map[string]interface{}, cfg dashboards.R
 							}
 							n.SeriesOverrides[i] = t
 						}
-
+					}
+					if v, ok := z["color_palette"]; ok {
+						n.ColorPalette = v.(string)
 					}
 				}
 			}
@@ -1101,6 +1142,192 @@ func expandDashboardWidgetChartStylesGradient(w map[string]interface{}) *dashboa
 	return nil
 }
 
+func expandDashboardWidgetColorsTreemapInput(w map[string]interface{}, cfg dashboards.RawConfiguration) dashboards.RawConfiguration {
+	if q, ok := w["colors"]; ok {
+		colors := q.([]interface{})
+		if len(colors) == 0 {
+			return cfg
+		}
+		var n dashboards.DashboardWidgetColors
+		for _, y := range colors {
+			if y == nil {
+				continue
+			}
+			z := y.(map[string]interface{})
+			if v, ok := z["color"]; ok {
+				n.Color = v.(string)
+			}
+			if s, ok := z["series_overrides"]; ok {
+				for _, so := range s.([]interface{}) {
+					if so == nil {
+						continue
+					}
+					som := so.(map[string]interface{})
+					override := dashboards.DashboardWidgetColorOverrides{}
+					if v, ok := som["color"]; ok {
+						override.Color = v.(string)
+					}
+					if v, ok := som["series_name"]; ok {
+						override.SeriesName = v.(string)
+					}
+					n.SeriesOverrides = append(n.SeriesOverrides, override)
+				}
+			}
+			if v, ok := z["color_palette"]; ok {
+				n.ColorPalette = v.(string)
+			}
+			if v, ok := z["group_color_mode"]; ok {
+				n.GroupColorMode = v.(string)
+			}
+		}
+		cfg.Colors = &n
+	}
+	return cfg
+}
+
+func expandDashboardWidgetChartStylesFull(w map[string]interface{}) *dashboards.DashboardWidgetChartStyles {
+	if chartStylesInterface, ok := w["chart_styles"]; ok {
+		chartStylesList := chartStylesInterface.([]interface{})
+		if len(chartStylesList) > 0 && chartStylesList[0] != nil {
+			chartStylesMap := chartStylesList[0].(map[string]interface{})
+			result := &dashboards.DashboardWidgetChartStyles{}
+			hasContent := false
+
+			if lineInterpolation, ok := chartStylesMap["line_interpolation"]; ok && lineInterpolation.(string) != "" {
+				result.LineInterpolation = dashboards.DashboardLineInterpolationType(lineInterpolation.(string))
+				hasContent = true
+			}
+
+			if gradientInterface, ok := chartStylesMap["gradient"]; ok {
+				gradientList := gradientInterface.([]interface{})
+				if len(gradientList) > 0 && gradientList[0] != nil {
+					gradientMap := gradientList[0].(map[string]interface{})
+					if enabled, ok := gradientMap["enabled"]; ok {
+						result.Gradient = &dashboards.DashboardWidgetChartStylesGradient{
+							Enabled: enabled.(bool),
+						}
+						hasContent = true
+					}
+				}
+			}
+
+			if lwInterface, ok := chartStylesMap["line_widths"]; ok {
+				lwList := lwInterface.([]interface{})
+				if len(lwList) > 0 && lwList[0] != nil {
+					lwMap := lwList[0].(map[string]interface{})
+					lw := &dashboards.DashboardWidgetChartStylesLineWidths{}
+					if v, ok := lwMap["line_width"]; ok {
+						lw.LineWidth = v.(int)
+					}
+					if s, ok := lwMap["series_overrides"]; ok {
+						for _, so := range s.([]interface{}) {
+							if so == nil {
+								continue
+							}
+							som := so.(map[string]interface{})
+							override := dashboards.DashboardWidgetChartStylesLineWidthOverride{}
+							if v, ok := som["series_name"]; ok {
+								override.SeriesName = v.(string)
+							}
+							if v, ok := som["line_width"]; ok {
+								override.LineWidth = v.(int)
+							}
+							lw.SeriesOverrides = append(lw.SeriesOverrides, override)
+						}
+					}
+					result.LineWidths = lw
+					hasContent = true
+				}
+			}
+
+			if ptInterface, ok := chartStylesMap["point_types"]; ok {
+				ptList := ptInterface.([]interface{})
+				if len(ptList) > 0 && ptList[0] != nil {
+					ptMap := ptList[0].(map[string]interface{})
+					pt := &dashboards.DashboardWidgetChartStylesPointTypes{}
+					if v, ok := ptMap["point_type"]; ok {
+						pt.PointType = v.(string)
+					}
+					if s, ok := ptMap["series_overrides"]; ok {
+						for _, so := range s.([]interface{}) {
+							if so == nil {
+								continue
+							}
+							som := so.(map[string]interface{})
+							override := dashboards.DashboardWidgetChartStylesPointTypeOverride{}
+							if v, ok := som["series_name"]; ok {
+								override.SeriesName = v.(string)
+							}
+							if v, ok := som["point_type"]; ok {
+								override.PointType = v.(string)
+							}
+							pt.SeriesOverrides = append(pt.SeriesOverrides, override)
+						}
+					}
+					result.PointTypes = pt
+					hasContent = true
+				}
+			}
+
+			if hasContent {
+				return result
+			}
+		}
+	}
+	return nil
+}
+
+func expandDashboardWidgetChartTypes(w map[string]interface{}, key string) *dashboards.DashboardWidgetChartTypes {
+	if v, ok := w[key]; ok {
+		list := v.([]interface{})
+		if len(list) > 0 && list[0] != nil {
+			m := list[0].(map[string]interface{})
+			ct := &dashboards.DashboardWidgetChartTypes{}
+			if s, ok := m["series_overrides"]; ok {
+				for _, so := range s.([]interface{}) {
+					if so == nil {
+						continue
+					}
+					som := so.(map[string]interface{})
+					override := dashboards.DashboardWidgetChartTypesSeriesOverride{}
+					if v, ok := som["series_name"]; ok {
+						override.SeriesName = v.(string)
+					}
+					if v, ok := som["chart_type"]; ok {
+						override.ChartType = v.(string)
+					}
+					ct.SeriesOverrides = append(ct.SeriesOverrides, override)
+				}
+			}
+			return ct
+		}
+	}
+	return nil
+}
+
+func expandDashboardWidgetHiddenColumns(w map[string]interface{}) []*dashboards.DashboardWidgetHiddenColumn {
+	if v, ok := w["hidden_columns"]; ok {
+		list := v.([]interface{})
+		if len(list) == 0 {
+			return nil
+		}
+		result := make([]*dashboards.DashboardWidgetHiddenColumn, 0, len(list))
+		for _, item := range list {
+			if item == nil {
+				continue
+			}
+			m := item.(map[string]interface{})
+			col := &dashboards.DashboardWidgetHiddenColumn{}
+			if v, ok := m["column_name"]; ok {
+				col.ColumnName = v.(string)
+			}
+			result = append(result, col)
+		}
+		return result
+	}
+	return nil
+}
+
 func expandLinkedEntityGUIDs(guids []interface{}) []common.EntityGUID {
 	out := make([]common.EntityGUID, len(guids))
 
@@ -1162,7 +1389,7 @@ func expandVariableOptions(in []interface{}) *dashboards.DashboardVariableOption
 	for _, v := range in {
 
 		cfg := v.(map[string]interface{})
-		var ignoreTimeRangePtr, excludedPtr, showApplyActionPtr *bool
+		var ignoreTimeRangePtr, excludedPtr, showApplyActionPtr, hiddenOnVariablesBarPtr *bool
 
 		if ignoreTimeRange, ok := cfg["ignore_time_range"].(bool); ok {
 			ignoreTimeRangePtr = &ignoreTimeRange
@@ -1174,10 +1401,14 @@ func expandVariableOptions(in []interface{}) *dashboards.DashboardVariableOption
 		if showApplyAction, ok := cfg["show_apply_action"].(bool); ok {
 			showApplyActionPtr = &showApplyAction
 		}
+		if hiddenOnVariablesBar, ok := cfg["hidden_on_variables_bar"].(bool); ok {
+			hiddenOnVariablesBarPtr = &hiddenOnVariablesBar
+		}
 		out = dashboards.DashboardVariableOptionsInput{
-			IgnoreTimeRange: ignoreTimeRangePtr,
-			Excluded:        excludedPtr,
-			ShowApplyAction: showApplyActionPtr,
+			IgnoreTimeRange:      ignoreTimeRangePtr,
+			Excluded:             excludedPtr,
+			ShowApplyAction:      showApplyActionPtr,
+			HiddenOnVariablesBar: hiddenOnVariablesBarPtr,
 		}
 	}
 
@@ -1362,6 +1593,9 @@ func flattenVariableOptions(in *entities.DashboardVariableOptions, d *schema.Res
 	if _, showApplyActionOk := option["show_apply_action"]; showApplyActionOk {
 		n["show_apply_action"] = in.ShowApplyAction
 	}
+	if _, hiddenOnVariablesBarOk := option["hidden_on_variables_bar"]; hiddenOnVariablesBarOk {
+		n["hidden_on_variables_bar"] = in.HiddenOnVariablesBar
+	}
 	out[0] = n
 	return out
 }
@@ -1421,6 +1655,12 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 	if in.Title != "" {
 		out["title"] = in.Title
 	}
+	if in.Description != "" {
+		out["description"] = in.Description
+	}
+	if in.LinkedURL != "" {
+		out["link"] = in.LinkedURL
+	}
 
 	// NOTE: The widget types that currently support linked entities
 	// are faceted widgets - i.e. bar, line, pie
@@ -1455,6 +1695,18 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 	if rawCfg.YAxisLeft != nil {
 		out["y_axis_left_min"] = rawCfg.YAxisLeft.Min
 		out["y_axis_left_max"] = rawCfg.YAxisLeft.Max
+		if rawCfg.YAxisLeft.Scale != "" {
+			out["y_axis_left_scale"] = rawCfg.YAxisLeft.Scale
+		}
+	}
+	if rawCfg.ChartTypes != nil {
+		out["chart_types"] = flattenDashboardWidgetChartTypes(rawCfg.ChartTypes)
+	}
+	if rawCfg.UnstableChartTypes != nil {
+		out["unstable_chart_types"] = flattenDashboardWidgetChartTypes(rawCfg.UnstableChartTypes)
+	}
+	if rawCfg.HiddenColumns != nil {
+		out["hidden_columns"] = flattenDashboardWidgetHiddenColumns(rawCfg.HiddenColumns)
 	}
 	if rawCfg.NullValues != nil {
 		out["null_values"] = flattenDashboardWidgetNullValues(rawCfg.NullValues)
@@ -1549,6 +1801,9 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 		out["nrql_query"] = flattenDashboardWidgetNRQLQuery(&rawCfg.NRQLQueries)
 		if rawCfg.YAxisLeft != nil {
 			out["y_axis_left_zero"] = rawCfg.YAxisLeft.Zero
+			if rawCfg.YAxisLeft.Scale != "" {
+				out["y_axis_left_scale"] = rawCfg.YAxisLeft.Scale
+			}
 		}
 
 		// check if 'YAxisRight' in the rawConfiguration of the fetched widget is not null. If it isn't, proceed
@@ -1614,6 +1869,12 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 	case "logger.log-table-widget":
 		widgetType = "widget_log_table"
 		out["nrql_query"] = flattenDashboardWidgetNRQLQuery(&rawCfg.NRQLQueries)
+	case "viz.treemap":
+		widgetType = "widget_treemap"
+		out["nrql_query"] = flattenDashboardWidgetNRQLQuery(&rawCfg.NRQLQueries)
+		if rawCfg.Colors != nil {
+			out["colors"] = flattenDashboardWidgetColorsTreemap(rawCfg.Colors)
+		}
 	}
 
 	return widgetType, out
@@ -1696,6 +1957,10 @@ func flattenDashboardLineWidgetYAxisRight(yAxisRight *dashboards.DashboardWidget
 			yAxisRightSeriesFetched = append(yAxisRightSeriesFetched, string(item.Name))
 		}
 		yAxisRightFetched["y_axis_right_series"] = yAxisRightSeriesFetched
+	}
+
+	if yAxisRight.Scale != "" {
+		yAxisRightFetched["y_axis_right_scale"] = yAxisRight.Scale
 	}
 
 	// add the map containing 'Zero' and/or 'Series' to the []interface{}
@@ -1895,7 +2160,64 @@ func flattenDashboardWidgetColors(in *dashboards.DashboardWidgetColors) interfac
 		seriesOverrides[i] = m
 	}
 	k["series_overrides"] = seriesOverrides
+	if in.ColorPalette != "" {
+		k["color_palette"] = in.ColorPalette
+	}
 	out[0] = k
+	return out
+}
+
+func flattenDashboardWidgetColorsTreemap(in *dashboards.DashboardWidgetColors) interface{} {
+	out := make([]interface{}, 1)
+	k := make(map[string]interface{})
+	k["color"] = in.Color
+	seriesOverrides := make([]interface{}, len(in.SeriesOverrides))
+	for i, v := range in.SeriesOverrides {
+		m := make(map[string]interface{})
+		m["color"] = v.Color
+		m["series_name"] = v.SeriesName
+		seriesOverrides[i] = m
+	}
+	k["series_overrides"] = seriesOverrides
+	if in.ColorPalette != "" {
+		k["color_palette"] = in.ColorPalette
+	}
+	if in.GroupColorMode != "" {
+		k["group_color_mode"] = in.GroupColorMode
+	}
+	out[0] = k
+	return out
+}
+
+func flattenDashboardWidgetChartTypes(in *dashboards.DashboardWidgetChartTypes) interface{} {
+	if in == nil {
+		return nil
+	}
+	out := make([]interface{}, 1)
+	k := make(map[string]interface{})
+	seriesOverrides := make([]interface{}, len(in.SeriesOverrides))
+	for i, v := range in.SeriesOverrides {
+		m := make(map[string]interface{})
+		m["series_name"] = v.SeriesName
+		m["chart_type"] = v.ChartType
+		seriesOverrides[i] = m
+	}
+	k["series_overrides"] = seriesOverrides
+	out[0] = k
+	return out
+}
+
+func flattenDashboardWidgetHiddenColumns(in []*dashboards.DashboardWidgetHiddenColumn) interface{} {
+	out := make([]interface{}, 0, len(in))
+	for _, v := range in {
+		if v == nil {
+			continue
+		}
+		m := map[string]interface{}{
+			"column_name": v.ColumnName,
+		}
+		out = append(out, m)
+	}
 	return out
 }
 
@@ -1925,12 +2247,10 @@ func flattenDashboardWidgetChartStyles(in *dashboards.DashboardWidgetChartStyles
 	out := make([]interface{}, 1)
 	chartStylesMap := make(map[string]interface{})
 
-	// Handle lineInterpolation
 	if in.LineInterpolation != "" {
 		chartStylesMap["line_interpolation"] = string(in.LineInterpolation)
 	}
 
-	// Handle gradient
 	if in.Gradient != nil {
 		gradientList := make([]interface{}, 1)
 		gradientConfigMap := make(map[string]interface{})
@@ -1939,7 +2259,36 @@ func flattenDashboardWidgetChartStyles(in *dashboards.DashboardWidgetChartStyles
 		chartStylesMap["gradient"] = gradientList
 	}
 
-	// Only return if we have any chart styles
+	if in.LineWidths != nil {
+		lwMap := map[string]interface{}{
+			"line_width": in.LineWidths.LineWidth,
+		}
+		soList := make([]interface{}, 0, len(in.LineWidths.SeriesOverrides))
+		for _, so := range in.LineWidths.SeriesOverrides {
+			soList = append(soList, map[string]interface{}{
+				"series_name": so.SeriesName,
+				"line_width":  so.LineWidth,
+			})
+		}
+		lwMap["series_overrides"] = soList
+		chartStylesMap["line_widths"] = []interface{}{lwMap}
+	}
+
+	if in.PointTypes != nil {
+		ptMap := map[string]interface{}{
+			"point_type": in.PointTypes.PointType,
+		}
+		soList := make([]interface{}, 0, len(in.PointTypes.SeriesOverrides))
+		for _, so := range in.PointTypes.SeriesOverrides {
+			soList = append(soList, map[string]interface{}{
+				"series_name": so.SeriesName,
+				"point_type":  so.PointType,
+			})
+		}
+		ptMap["series_overrides"] = soList
+		chartStylesMap["point_types"] = []interface{}{ptMap}
+	}
+
 	if len(chartStylesMap) == 0 {
 		return nil
 	}

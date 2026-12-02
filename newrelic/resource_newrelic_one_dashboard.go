@@ -137,6 +137,11 @@ func dashboardVariableSchemaElem() *schema.Resource {
 							Optional:    true,
 							Description: "Show apply button when multi-selecting",
 						},
+						"hidden_on_variables_bar": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							Description: "When set to true, the variable will be hidden from the variables bar on the dashboard.",
+						},
 					},
 				},
 			},
@@ -289,6 +294,12 @@ func dashboardPageSchemaElem() *schema.Resource {
 				Description: "A stacked bar widget.",
 				Elem:        dashboardWidgetStackedBarSchemaElem(),
 			},
+			"widget_treemap": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				Description: "A treemap widget.",
+				Elem:        dashboardWidgetTreemapSchemaElem(),
+			},
 		},
 	}
 }
@@ -390,6 +401,16 @@ func dashboardWidgetSchemaBase() map[string]*schema.Schema {
 			Description: "Chart styling configuration including line interpolation and gradient settings.",
 			Elem:        dashboardWidgetChartStylesSchemaElem(),
 		},
+		"description": {
+			Type:        schema.TypeString,
+			Optional:    true,
+			Description: "A brief description of the widget.",
+		},
+		"link": {
+			Type:        schema.TypeString,
+			Optional:    true,
+			Description: "A URL that the widget title links to.",
+		},
 	}
 }
 
@@ -417,6 +438,16 @@ func dashboardWidgetColorSchemaElem() *schema.Resource {
 						},
 					},
 				},
+			},
+			"color_palette": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Color palette to use. Valid values: 'consistent', 'dynamic', 'sequentialBlue'.",
+				ValidateFunc: validation.StringInSlice([]string{
+					string(dashboards.DashboardColorPaletteTypes.CONSISTENT),
+					string(dashboards.DashboardColorPaletteTypes.DYNAMIC),
+					string(dashboards.DashboardColorPaletteTypes.SEQUENTIAL_BLUE),
+				}, false),
 			},
 		},
 	}
@@ -447,6 +478,72 @@ func dashboardWidgetChartStylesSchemaElem() *schema.Resource {
 							Type:        schema.TypeBool,
 							Required:    true,
 							Description: "Enable or disable gradient effect.",
+						},
+					},
+				},
+			},
+			"line_widths": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				MaxItems:    1,
+				Description: "Global line width and per-series overrides. Applicable to line widgets.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"line_width": {
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Description: "Global line width for all series.",
+						},
+						"series_overrides": {
+							Type:     schema.TypeList,
+							Optional: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"series_name": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: "Series name.",
+									},
+									"line_width": {
+										Type:        schema.TypeInt,
+										Optional:    true,
+										Description: "Line width for this series.",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			"point_types": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				MaxItems:    1,
+				Description: "Global point type and per-series overrides. Applicable to line and area widgets.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"point_type": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "Global point type for all series (e.g., 'circle', 'square', 'none').",
+						},
+						"series_overrides": {
+							Type:     schema.TypeList,
+							Optional: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"series_name": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: "Series name.",
+									},
+									"point_type": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: "Point type for this series.",
+									},
+								},
+							},
 						},
 					},
 				},
@@ -582,6 +679,8 @@ func dashboardWidgetNRQLQuerySchemaElem() *schema.Resource {
 func dashboardWidgetAreaSchemaElem() *schema.Resource {
 	s := dashboardWidgetSchemaBase()
 
+	s["chart_types"] = dashboardWidgetChartTypesSchema(false)
+	s["unstable_chart_types"] = dashboardWidgetChartTypesSchema(true)
 	s["tooltip"] = dashboardWidgetTooltipSchema()
 
 	return &schema.Resource{
@@ -672,6 +771,16 @@ func dashboardWidgetLineSchemaElem() *schema.Resource {
 		Description: "Specifies if the values on the graph to be rendered need to be fit to scale, or printed within the specified range.",
 	}
 
+	s["y_axis_left_scale"] = &schema.Schema{
+		Type:        schema.TypeString,
+		Optional:    true,
+		Description: "Y-axis left scale type. Valid values: 'linear', 'logarithmic'.",
+		ValidateFunc: validation.StringInSlice([]string{
+			string(dashboards.DashboardYAxisScaleTypes.LINEAR),
+			string(dashboards.DashboardYAxisScaleTypes.LOGARITHMIC),
+		}, false),
+	}
+
 	s["is_label_visible"] = &schema.Schema{
 		Type:        schema.TypeBool,
 		Optional:    true,
@@ -705,6 +814,15 @@ func dashboardWidgetLineSchemaElem() *schema.Resource {
 					Type:        schema.TypeFloat,
 					Description: "Minimum value of the range to be specified with the Y-Axis on the right of the line widget.",
 					Optional:    true,
+				},
+				"y_axis_right_scale": {
+					Type:        schema.TypeString,
+					Optional:    true,
+					Description: "Y-axis right scale type. Valid values: 'linear', 'logarithmic'.",
+					ValidateFunc: validation.StringInSlice([]string{
+						string(dashboards.DashboardYAxisScaleTypes.LINEAR),
+						string(dashboards.DashboardYAxisScaleTypes.LOGARITHMIC),
+					}, false),
 				},
 			},
 		},
@@ -746,6 +864,9 @@ func dashboardWidgetLineSchemaElem() *schema.Resource {
 		},
 	}
 
+	s["chart_types"] = dashboardWidgetChartTypesSchema(false)
+	s["unstable_chart_types"] = dashboardWidgetChartTypesSchema(true)
+
 	s["tooltip"] = dashboardWidgetTooltipSchema()
 
 	return &schema.Resource{
@@ -780,6 +901,8 @@ func dashboardWidgetMarkdownSchemaElem() *schema.Resource {
 func dashboardWidgetStackedBarSchemaElem() *schema.Resource {
 	s := dashboardWidgetSchemaBase()
 
+	s["chart_types"] = dashboardWidgetChartTypesSchema(false)
+	s["unstable_chart_types"] = dashboardWidgetChartTypesSchema(true)
 	s["tooltip"] = dashboardWidgetTooltipSchema()
 
 	return &schema.Resource{
@@ -812,6 +935,21 @@ func dashboardWidgetTableSchemaElem() *schema.Resource {
 	s["linked_entity_guids"] = dashboardWidgetLinkedEntityGUIDsSchema()
 	s["filter_current_dashboard"] = dashboardWidgetFilterCurrentDashboardSchema()
 
+	s["hidden_columns"] = &schema.Schema{
+		Type:        schema.TypeList,
+		Optional:    true,
+		Description: "Columns to hide in the table widget.",
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"column_name": {
+					Type:        schema.TypeString,
+					Required:    true,
+					Description: "The name of the column to hide.",
+				},
+			},
+		},
+	}
+
 	s["threshold"] = &schema.Schema{
 		Type:     schema.TypeList,
 		Optional: true,
@@ -843,6 +981,103 @@ func dashboardWidgetTableSchemaElem() *schema.Resource {
 						string(dashboards.DashboardLineTableWidgetsAlertSeverityTypes.CRITICAL),
 					}, false),
 					Description: "Severity of the threshold, which would reflect in the widget, in the range of the threshold specified.",
+				},
+			},
+		},
+	}
+
+	return &schema.Resource{
+		Schema: s,
+	}
+}
+
+func dashboardWidgetChartTypesSchema(deprecated bool) *schema.Schema {
+	s := &schema.Schema{
+		Type:        schema.TypeList,
+		Optional:    true,
+		MaxItems:    1,
+		Description: "Combo chart type overrides per series.",
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"series_overrides": {
+					Type:     schema.TypeList,
+					Optional: true,
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"series_name": {
+								Type:        schema.TypeString,
+								Optional:    true,
+								Description: "Series name.",
+							},
+							"chart_type": {
+								Type:        schema.TypeString,
+								Optional:    true,
+								Description: "Chart type for this series. Valid values: 'line', 'area'.",
+								ValidateFunc: validation.StringInSlice([]string{"line", "area"}, false),
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+	if deprecated {
+		s.Deprecated = "Use chart_types instead. This attribute will be removed in a future release."
+	}
+	return s
+}
+
+func dashboardWidgetTreemapSchemaElem() *schema.Resource {
+	s := dashboardWidgetSchemaBase()
+
+	// Treemap uses colors with group_color_mode (not in base colors schema)
+	// Override colors with treemap-specific version
+	delete(s, "colors")
+	s["colors"] = &schema.Schema{
+		Type:     schema.TypeList,
+		Optional: true,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"color": {
+					Type:     schema.TypeString,
+					Optional: true,
+				},
+				"series_overrides": {
+					Type:     schema.TypeList,
+					Optional: true,
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"color": {
+								Type:        schema.TypeString,
+								Optional:    true,
+								Description: "Color code",
+							},
+							"series_name": {
+								Type:        schema.TypeString,
+								Optional:    true,
+								Description: "Series name",
+							},
+						},
+					},
+				},
+				"color_palette": {
+					Type:        schema.TypeString,
+					Optional:    true,
+					Description: "Color palette. Valid values: 'consistent', 'dynamic', 'sequentialBlue'.",
+					ValidateFunc: validation.StringInSlice([]string{
+						string(dashboards.DashboardColorPaletteTypes.CONSISTENT),
+						string(dashboards.DashboardColorPaletteTypes.DYNAMIC),
+						string(dashboards.DashboardColorPaletteTypes.SEQUENTIAL_BLUE),
+					}, false),
+				},
+				"group_color_mode": {
+					Type:        schema.TypeString,
+					Optional:    true,
+					Description: "Group color mode for treemap. Valid values: 'categorical', 'sequential'. Defaults to 'categorical'.",
+					ValidateFunc: validation.StringInSlice([]string{
+						string(dashboards.DashboardGroupColorModeTypes.CATEGORICAL),
+						string(dashboards.DashboardGroupColorModeTypes.SEQUENTIAL),
+					}, false),
 				},
 			},
 		},
