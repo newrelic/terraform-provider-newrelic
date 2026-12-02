@@ -822,6 +822,71 @@ func TestAccNewRelicNrqlAlertCondition_TargetEntity(t *testing.T) {
 	})
 }
 
+func TestAccNewRelicNrqlAlertCondition_FromTemplate(t *testing.T) {
+	resourceName := "newrelic_nrql_alert_condition.foo"
+	rName := acctest.RandString(5)
+	var firstID string
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheckEnvVars(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicNrqlAlertConditionDestroy,
+		Steps: []resource.TestStep{
+			// Test: Create from a template, changing only the name
+			{
+				Config: testAccNewRelicNrqlAlertConditionFromTemplateConfig(rName, ""),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNrqlAlertConditionExists(resourceName),
+					resource.TestCheckResourceAttrPair(resourceName, "template.0.id",
+						"data.newrelic_nrql_alert_condition_template.foo", "id"),
+					resource.TestCheckResourceAttrPair(resourceName, "template.0.version",
+						"data.newrelic_nrql_alert_condition_template.foo", "version"),
+					resource.TestCheckResourceAttr(resourceName, "name", fmt.Sprintf("tf-test-%s", rName)),
+					testAccCheckNewRelicNrqlAlertConditionRecordID(resourceName, &firstID),
+				),
+			},
+			// Test: Changing a condition created from a template replaces it
+			{
+				Config: testAccNewRelicNrqlAlertConditionFromTemplateConfig(rName, `description = "tf-test description"`),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNrqlAlertConditionExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "description", "tf-test description"),
+					testAccCheckNewRelicNrqlAlertConditionReplaced(resourceName, &firstID),
+				),
+			},
+		},
+	})
+}
+
+func TestAccNewRelicNrqlAlertCondition_FromTemplateCustomized(t *testing.T) {
+	resourceName := "newrelic_nrql_alert_condition.foo"
+	rName := acctest.RandString(5)
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheckEnvVars(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicNrqlAlertConditionDestroy,
+		Steps: []resource.TestStep{
+			// Test: Create from a template, changing its settings, term and threshold generation
+			{
+				Config: testAccNewRelicNrqlAlertConditionFromTemplateCustomizedConfig(rName),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNrqlAlertConditionExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "description", "tf-test description"),
+					resource.TestCheckResourceAttr(resourceName, "title_template", "tf-test {{conditionName}}"),
+					resource.TestCheckResourceAttr(resourceName, "aggregation_window", "120"),
+					resource.TestCheckResourceAttr(resourceName, "critical.0.threshold_duration", "600"),
+					resource.TestCheckResourceAttr(resourceName, "critical.0.threshold_generation.0.multiplier", "2"),
+					resource.TestCheckResourceAttr(resourceName, "critical.0.threshold_generation.0.min_value", "0"),
+					resource.TestCheckResourceAttr(resourceName, "critical.0.threshold_generation.0.max_value", "20000"),
+					resource.TestCheckResourceAttr(resourceName, "critical.0.user_defined_threshold.0.threshold", "15000"),
+					resource.TestCheckResourceAttr(resourceName, "critical.0.user_defined_threshold.0.facet.0.value", testAccExpectedApplicationName),
+				),
+			},
+		},
+	})
+}
+
 func testAccCheckNewRelicNrqlAlertConditionDestroy(s *terraform.State) error {
 	providerConfig := testAccProvider.Meta().(*ProviderConfig)
 	client := providerConfig.NewClient
@@ -1794,4 +1859,100 @@ resource "newrelic_nrql_alert_condition" "foo" {
 	}
 }
 `, name)
+}
+
+// testAccCheckNewRelicNrqlAlertConditionRecordID records the condition's ID in id.
+func testAccCheckNewRelicNrqlAlertConditionRecordID(n string, id *string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[n]
+		if !ok {
+			return fmt.Errorf("not found: %s", n)
+		}
+		*id = rs.Primary.ID
+		return nil
+	}
+}
+
+// testAccCheckNewRelicNrqlAlertConditionReplaced checks that the condition's ID differs from the recorded one,
+// so the condition was replaced rather than updated.
+func testAccCheckNewRelicNrqlAlertConditionReplaced(n string, previousID *string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[n]
+		if !ok {
+			return fmt.Errorf("not found: %s", n)
+		}
+		if rs.Primary.ID == *previousID {
+			return fmt.Errorf("expected %s to be replaced, but its ID is still %s", n, *previousID)
+		}
+		return nil
+	}
+}
+
+// testAccNewRelicNrqlAlertConditionTemplateDataSourceConfig reads the APM application response time
+// standard's New Relic template.
+const testAccNewRelicNrqlAlertConditionTemplateDataSourceConfig = `
+data "newrelic_nrql_alert_condition_template" "foo" {
+	standard_key  = "response_time"
+	entity_domain = "APM"
+	entity_type   = "APPLICATION"
+	key           = "new_relic"
+}
+`
+
+func testAccNewRelicNrqlAlertConditionFromTemplateConfig(name string, extraAttributes string) string {
+	return fmt.Sprintf(`
+resource "newrelic_alert_policy" "foo" {
+	name = "tf-test-%[1]s"
+}
+%[3]s
+resource "newrelic_nrql_alert_condition" "foo" {
+	policy_id = newrelic_alert_policy.foo.id
+	name      = "tf-test-%[1]s"
+	%[2]s
+
+	template {
+		id      = data.newrelic_nrql_alert_condition_template.foo.id
+		version = data.newrelic_nrql_alert_condition_template.foo.version
+	}
+}
+`, name, extraAttributes, testAccNewRelicNrqlAlertConditionTemplateDataSourceConfig)
+}
+
+func testAccNewRelicNrqlAlertConditionFromTemplateCustomizedConfig(name string) string {
+	return fmt.Sprintf(`
+resource "newrelic_alert_policy" "foo" {
+	name = "tf-test-%[1]s"
+}
+%[3]s
+resource "newrelic_nrql_alert_condition" "foo" {
+	policy_id          = newrelic_alert_policy.foo.id
+	name               = "tf-test-%[1]s"
+	description        = "tf-test description"
+	title_template     = "tf-test {{conditionName}}"
+	aggregation_window = 120
+
+	template {
+		id      = data.newrelic_nrql_alert_condition_template.foo.id
+		version = data.newrelic_nrql_alert_condition_template.foo.version
+	}
+
+	critical {
+		threshold_duration = 600
+
+		threshold_generation {
+			multiplier = 2
+			min_value  = 0
+			max_value  = 20000
+		}
+
+		user_defined_threshold {
+			threshold = 15000
+			facet {
+				name  = "entityName"
+				value = "%[2]s"
+			}
+		}
+	}
+}
+`, name, testAccExpectedApplicationName, testAccNewRelicNrqlAlertConditionTemplateDataSourceConfig)
 }
