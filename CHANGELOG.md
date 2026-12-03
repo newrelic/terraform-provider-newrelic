@@ -1,3 +1,16 @@
+<a name="v3.103.0"></a>
+## [v3.103.0] - 2026-12-04
+### Features
+- **one_dashboard:** add `description` and `link` fields to all widget types ([#3294](https://github.com/newrelic/terraform-provider-newrelic/issues/3294))
+- **one_dashboard:** add `y_axis_left_scale` and `y_axis_right_scale` (`linear`|`logarithmic`) to `widget_line` ([#3294](https://github.com/newrelic/terraform-provider-newrelic/issues/3294))
+- **one_dashboard:** add `hidden_columns` block to `widget_table` ([#3294](https://github.com/newrelic/terraform-provider-newrelic/issues/3294))
+- **one_dashboard:** add `chart_types` block (series overrides) to `widget_line`, `widget_area`, `widget_stacked_bar` ([#3294](https://github.com/newrelic/terraform-provider-newrelic/issues/3294))
+- **one_dashboard:** add `chart_styles.line_widths` and `chart_styles.point_types` to `widget_line` and `widget_area` ([#3294](https://github.com/newrelic/terraform-provider-newrelic/issues/3294))
+- **one_dashboard:** add `colors.color_palette` to all widget types with a `colors` block ([#3294](https://github.com/newrelic/terraform-provider-newrelic/issues/3294))
+- **one_dashboard:** add `colors.group_color_mode` to `widget_treemap` ([#3294](https://github.com/newrelic/terraform-provider-newrelic/issues/3294))
+- **one_dashboard:** add `hidden_on_variables_bar` to variable `options` block ([#3294](https://github.com/newrelic/terraform-provider-newrelic/issues/3294))
+- **one_dashboard:** add `widget_treemap` widget type ([#3294](https://github.com/newrelic/terraform-provider-newrelic/issues/3294))
+
 <a name="v3.102.4"></a>
 ## [v3.102.4] - 2026-12-01
 ### Bug Fixes
