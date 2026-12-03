@@ -1658,8 +1658,8 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 	if in.Description != "" {
 		out["description"] = in.Description
 	}
-	if in.LinkedURL != "" {
-		out["link"] = in.LinkedURL
+	if in.Link != nil && in.Link.URL != "" {
+		out["link"] = in.Link.URL
 	}
 
 	// NOTE: The widget types that currently support linked entities
