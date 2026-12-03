@@ -334,12 +334,16 @@ All nested `widget` blocks support the following common arguments:
   * `colors` - (Optional) A nested block that describes colors of your charts per series. See [Nested Colors blocks](#nested-colors-blocks) below for details.
   *  `refresh_rate` - (Optional) This attribute determines the frequency for data refresh specified in milliseconds. Accepted values are `auto` for default value, `0` for no refresh, `5000` for 5 seconds, `30000` for 30 seconds, `60000` for 60 seconds, `300000` for 5 minutes, `1800000` for 30 minutes, `3600000` for 60 minute, `10800000` for 3 hours, `43200000` for 12 hours and `86400000` for 24 hours.
   * `tooltip` - (Optional) A nested block that describes tooltip configuration for area, line, and stacked bar widgets. See [Nested tooltip blocks](#nested-tooltip-blocks) below for details.
-  * `chart_styles` - (Optional) A nested block that describes chart styling configuration including line interpolation and gradient settings. See [Nested chart_styles blocks](#nested-chart_styles-blocks) below for details. 
+  * `chart_styles` - (Optional) A nested block that describes chart styling configuration including line interpolation and gradient settings. See [Nested chart_styles blocks](#nested-chart_styles-blocks) below for details.
+  * `description` - (Optional) A brief description of the widget, displayed below the title in the UI.
+  * `link` - (Optional) A URL to link the widget title to. When set, the widget title becomes a clickable hyperlink.
 
 Each widget type supports an additional set of arguments:
 
   * `widget_area`
     * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
+    * `chart_types` - (Optional) A nested block that describes per-series chart type overrides. See [Nested chart\_types blocks](#nested-chart_types-blocks) below for details.
+    * `unstable_chart_types` - (Optional, **Deprecated**) Deprecated alias for `chart_types`. Use `chart_types` instead.
   * `widget_bar`
     * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
     * `linked_entity_guids`: (Optional) Related entity GUIDs. Currently only supports Dashboard entity GUIDs.
@@ -366,20 +370,26 @@ Each widget type supports an additional set of arguments:
   * `widget_line`
     * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
     * `y_axis_left_zero` - (Optional) An attribute that specifies if the values on the graph to be rendered need to be fit to scale, or printed within the specified range from `y_axis_left_min` (or 0 if it is not defined) to `y_axis_left_max`. Use `y_axis_left_zero = true` with a combination of `y_axis_left_min` and `y_axis_left_max` to render values from 0 or the specified minimum to the maximum, and `y_axis_left_zero = false` to fit the graph to scale.
+    * `y_axis_left_scale` - (Optional) The scale of the left Y axis. Accepted values are `linear` and `logarithmic`.
     * `y_axis_right` - (Optional) An attribute which helps specify the configuration of the Y-Axis displayed on the right side of the line widget. This is a nested block, which includes the following attributes:
       * `y_axis_right_zero` - (Optional) An attribute that specifies if the values on the graph to be rendered need to be fit to scale, or printed within the specified range from `y_axis_right_min` (or 0 if it is not defined) to `y_axis_right_max`. Use `y_axis_right_zero = true` with a combination of `y_axis_right_min` and `y_axis_right_max` to render values from 0 or the specified minimum to the maximum, and `y_axis_right_zero = false` to fit the graph to scale.
-      * `y_axis_right_min`, `y_axis_right_max` - (Optional) Attributes which help specify a range of minimum and maximum values, which adjust the right Y axis to display the data within the specified minimum and maximum value for the axis. 
+      * `y_axis_right_min`, `y_axis_right_max` - (Optional) Attributes which help specify a range of minimum and maximum values, which adjust the right Y axis to display the data within the specified minimum and maximum value for the axis.
       * `y_axis_right_series` - (Optional) An attribute which takes a list of strings, specifying a selection of series' displayed in the line chart to be adjusted against the values of the right Y-axis.
-    * `threshold` - (Optional) An attribute that helps specify multiple thresholds, each inclusive of a range of values between which the threshold would need to function, the name of the threshold and its severity. Multiple thresholds can be defined in a line widget. The `threshold` attribute requires specifying the following attributes in a nested block - 
+      * `y_axis_right_scale` - (Optional) The scale of the right Y axis. Accepted values are `linear` and `logarithmic`.
+    * `threshold` - (Optional) An attribute that helps specify multiple thresholds, each inclusive of a range of values between which the threshold would need to function, the name of the threshold and its severity. Multiple thresholds can be defined in a line widget. The `threshold` attribute requires specifying the following attributes in a nested block -
       * `name` - The name of the threshold.
       * `from` - The value 'from' which the threshold would need to be applied.
       * `to` - The value until which the threshold would need to be applied.
       * `severity` - The severity of the threshold, which would affect the visual appearance of the threshold (such as its color) accordingly. The value of this attribute would need to be one of the following - `warning`, `severe`, `critical`, `success`, `unavailable` which correspond to the severity labels _Warning_, _Approaching critical_, _Critical_, _Good_, _Neutral_ in the dropdown that helps specify the severity of thresholds in line widgets in the UI, respectively.
     * `is_label_visible` - (Optional) A boolean value, which when true, sets the label to be visibly displayed within thresholds. In other words, if this attribute is set to true, the _label always visible_ toggle in the _Thresholds_ section in the settings of the widget is enabled.
+    * `chart_types` - (Optional) A nested block that describes per-series chart type overrides. See [Nested chart\_types blocks](#nested-chart_types-blocks) below for details.
+    * `unstable_chart_types` - (Optional, **Deprecated**) Deprecated alias for `chart_types`. Use `chart_types` instead.
   * `widget_markdown`:
     * `text` - (Required) The markdown source to be rendered in the widget.
   * `widget_stacked_bar`
     * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
+    * `chart_types` - (Optional) A nested block that describes per-series chart type overrides. See [Nested chart\_types blocks](#nested-chart_types-blocks) below for details.
+    * `unstable_chart_types` - (Optional, **Deprecated**) Deprecated alias for `chart_types`. Use `chart_types` instead.
   * `widget_pie`
     * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
     * `linked_entity_guids`: (Optional) Related entity GUIDs. Currently only supports Dashboard entity GUIDs.
@@ -390,7 +400,9 @@ Each widget type supports an additional set of arguments:
     * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
     * `linked_entity_guids`: (Optional) Related entity GUIDs. Currently only supports Dashboard entity GUIDs.
     * `filter_current_dashboard`: (Optional) Use this item to filter the current dashboard.
-    * `threshold` - (Optional) An attribute that helps specify multiple thresholds, each inclusive of a range of values between which the threshold would need to function, the name of the threshold and its severity. Multiple thresholds can be defined in a table widget. The `threshold` attribute requires specifying the following attributes in a nested block - 
+    * `hidden_columns` - (Optional) A list of columns to hide in the table widget. Each entry is a nested block with the following attribute:
+      * `column_name` - (Required) The name of the column to hide.
+    * `threshold` - (Optional) An attribute that helps specify multiple thresholds, each inclusive of a range of values between which the threshold would need to function, the name of the threshold and its severity. Multiple thresholds can be defined in a table widget. The `threshold` attribute requires specifying the following attributes in a nested block -
         * `column_name` - The name of the column in the table, to which the threshold would need to be applied.
         * `from` - The value 'from' which the threshold would need to be applied.
         * `to` - The value until which the threshold would need to be applied.
@@ -399,6 +411,9 @@ Each widget type supports an additional set of arguments:
         * `name` - (Required) The name of column to be sorted. Examples of few valid values are `timestamp`, `appId`, `appName`, etc.
         * `direction` - (Required) Defines the sort order. Accepted values are `asc` for ascending or `desc` for descending.
     * `data_format` - (Optional) A nested block that describes data format. See [Nested data_format blocks](#nested-data_format-blocks) below for details.
+  * `widget_treemap`
+    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
+    * `colors` - (Optional) A nested block that describes color configuration. Supports `group_color_mode` (treemap-specific, see below) in addition to the standard colors attributes.
         
 
 ### Nested `data_format` blocks
@@ -575,6 +590,7 @@ The following arguments are supported:
     * `ignore_time_range` - (Optional) An argument with a boolean value that is supported only by variables of `type` _nrql_ - when true, the time range specified in the query will override the time picker on dashboards and other pages.
     * `excluded` - (Optional) An argument with a boolean value. With this turned on, the query condition defined with the variable will not be included in the query. Defaults to `false`.
     * `show_apply_action` - (Optional) When multi-selection is enabled (`is_multi_selection = true`), displays an "Apply" button that allows users to confirm and apply their selected values to the dashboard.
+    * `hidden_on_variables_bar` - (Optional) A boolean value. When `true`, the variable will be hidden from the variables bar at the top of the dashboard, but its value can still be referenced in NRQL queries.
 
 ### Nested `nrql_query` blocks (for Variables)
 
@@ -671,7 +687,9 @@ The following arguments are supported:
 The following arguments are supported:
 
 * `color` - (Optional) Choose a color to customize the color of your charts per series in area, bar, line, pie, and stacked bar charts. Accepted values are RGB, HEX, or HSL code.
-* `series_overrides` - (Optional) A Nested block which will take two string attributes `color` and `series_name`. This nested block is used to customize colors of individual.
+* `color_palette` - (Optional) Set a color palette for the widget. Accepted values are `consistent`, `dynamic`, and `sequential_blue`. Supported on all widget types that use a `colors` block.
+* `group_color_mode` - (Optional) Set the color grouping mode for treemap widgets. Accepted values are `categorical` and `sequential`. Only applicable to `widget_treemap`.
+* `series_overrides` - (Optional) A Nested block which will take two string attributes `color` and `series_name`. This nested block is used to customize colors of individual series.
 
 ### Nested `tooltip` blocks
 
@@ -684,11 +702,11 @@ The following arguments are supported:
 
 ### Nested `chart_styles` blocks
 
-The `chart_styles` block allows customization of chart appearance including line interpolation and gradient effects. Widget support varies by type:
+The `chart_styles` block allows customization of chart appearance including line interpolation, gradient effects, line widths, and point types. Widget support varies by type:
 
 **Supported widgets:**
-* `widget_line` - Supports `line_interpolation` only
-* `widget_area` - Supports both `line_interpolation` and `gradient`
+* `widget_line` - Supports `line_interpolation`, `line_widths`, `point_types`
+* `widget_area` - Supports `line_interpolation`, `gradient`, `point_types`
 * `widget_billboard` - Supports `line_interpolation` only
 * `widget_pie` - Supports `gradient` only
 * `widget_histogram` - Supports `gradient` only
@@ -699,6 +717,16 @@ The following arguments are supported:
 * `line_interpolation` - (Optional) Controls how data points are connected in line/area charts. Valid values are: `linear`, `smooth`, `stepBefore`, `stepAfter`
 * `gradient` - (Optional) A nested block that enables gradient effects on charts. Contains a single required attribute:
   * `enabled` - (Required) Boolean value to enable or disable gradient effect.
+* `line_widths` - (Optional) A nested block (supported on `widget_line`) that configures line width settings. Contains the following attributes:
+  * `line_width` - (Optional) The global line width for all series. Accepted values are `1`, `2`, `3`, `4`.
+  * `series_overrides` - (Optional) A list of nested blocks for per-series line width overrides, each with:
+    * `series_name` - (Required) The name of the series to override.
+    * `line_width` - (Required) The line width for this series. Accepted values are `1`, `2`, `3`, `4`.
+* `point_types` - (Optional) A nested block (supported on `widget_line` and `widget_area`) that configures point type settings. Contains the following attributes:
+  * `point_type` - (Optional) The global point type for all series. Accepted values are `none`, `circle`, `square`, `triangle`.
+  * `series_overrides` - (Optional) A list of nested blocks for per-series point type overrides, each with:
+    * `series_name` - (Required) The name of the series to override.
+    * `point_type` - (Required) The point type for this series. Accepted values are `none`, `circle`, `square`, `triangle`.
 
 **Examples:**
 
@@ -738,6 +766,18 @@ widget_area {
   }
 }
 ```
+
+### Nested `chart_types` blocks
+
+The `chart_types` block allows overriding the chart type used to render individual series in a widget. Supported on `widget_line`, `widget_area`, and `widget_stacked_bar`.
+
+The following arguments are supported:
+
+* `series_overrides` - (Optional) A list of nested blocks, each specifying a per-series chart type override:
+  * `series_name` - (Required) The name of the series to override.
+  * `chart_type` - (Required) The chart type to use for this series. Accepted values are `area`, `line`, `bar`, `stacked_bar`.
+
+-> **NOTE:** `unstable_chart_types` is a deprecated alias for `chart_types`. Use `chart_types` instead. The `unstable_chart_types` attribute will be removed in a future release.
 
 ### Important: `nrql_query` Blocks: Schema Differences
 
