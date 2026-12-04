@@ -1589,13 +1589,17 @@ func flattenVariableOptions(in *entities.DashboardVariableOptions, d *schema.Res
 	// and subsequently, finding its options field
 	variableFetched := d.Get(fmt.Sprintf("variable.%d", index)).(map[string]interface{})
 	optionsOfVariableFetched, optionsOfVariableFetchedOk := variableFetched["options"]
-	if !optionsOfVariableFetchedOk {
-		return nil
+
+	var options []interface{}
+	if optionsOfVariableFetchedOk {
+		options = optionsOfVariableFetched.([]interface{})
 	}
-	options := optionsOfVariableFetched.([]interface{})
-	if len(options) == 0 {
+
+	if !optionsOfVariableFetchedOk || len(options) == 0 {
 		// if nothing exists in the options list in the state (configuration), only write the
-		// options block if hidden_on_variables_bar is set (needed for import to work correctly)
+		// options block if hidden_on_variables_bar is set — this handles both the normal
+		// backward-compat case (no options configured, no drift) and the import case where
+		// d.Get returns a zero-value state but the API has hidden_on_variables_bar=true.
 		if in != nil && in.HiddenOnVariablesBar {
 			return []interface{}{map[string]interface{}{
 				"excluded":                in.Excluded,
