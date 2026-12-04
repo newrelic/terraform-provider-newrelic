@@ -1186,95 +1186,114 @@ func expandDashboardWidgetColorsTreemapInput(w map[string]interface{}, cfg dashb
 }
 
 func expandDashboardWidgetChartStylesFull(w map[string]interface{}) *dashboards.DashboardWidgetChartStyles {
-	if chartStylesInterface, ok := w["chart_styles"]; ok {
-		chartStylesList := chartStylesInterface.([]interface{})
-		if len(chartStylesList) > 0 && chartStylesList[0] != nil {
-			chartStylesMap := chartStylesList[0].(map[string]interface{})
-			result := &dashboards.DashboardWidgetChartStyles{}
-			hasContent := false
+	chartStylesInterface, ok := w["chart_styles"]
+	if !ok {
+		return nil
+	}
+	chartStylesList := chartStylesInterface.([]interface{})
+	if len(chartStylesList) == 0 || chartStylesList[0] == nil {
+		return nil
+	}
+	chartStylesMap := chartStylesList[0].(map[string]interface{})
+	result := &dashboards.DashboardWidgetChartStyles{}
+	hasContent := false
 
-			if lineInterpolation, ok := chartStylesMap["line_interpolation"]; ok && lineInterpolation.(string) != "" {
-				result.LineInterpolation = dashboards.DashboardLineInterpolationType(lineInterpolation.(string))
+	if lineInterpolation, ok := chartStylesMap["line_interpolation"]; ok && lineInterpolation.(string) != "" {
+		result.LineInterpolation = dashboards.DashboardLineInterpolationType(lineInterpolation.(string))
+		hasContent = true
+	}
+
+	if gradientInterface, ok := chartStylesMap["gradient"]; ok {
+		gradientList := gradientInterface.([]interface{})
+		if len(gradientList) > 0 && gradientList[0] != nil {
+			gradientMap := gradientList[0].(map[string]interface{})
+			if enabled, ok := gradientMap["enabled"]; ok {
+				result.Gradient = &dashboards.DashboardWidgetChartStylesGradient{Enabled: enabled.(bool)}
 				hasContent = true
-			}
-
-			if gradientInterface, ok := chartStylesMap["gradient"]; ok {
-				gradientList := gradientInterface.([]interface{})
-				if len(gradientList) > 0 && gradientList[0] != nil {
-					gradientMap := gradientList[0].(map[string]interface{})
-					if enabled, ok := gradientMap["enabled"]; ok {
-						result.Gradient = &dashboards.DashboardWidgetChartStylesGradient{
-							Enabled: enabled.(bool),
-						}
-						hasContent = true
-					}
-				}
-			}
-
-			if lwInterface, ok := chartStylesMap["line_widths"]; ok {
-				lwList := lwInterface.([]interface{})
-				if len(lwList) > 0 && lwList[0] != nil {
-					lwMap := lwList[0].(map[string]interface{})
-					lw := &dashboards.DashboardWidgetChartStylesLineWidths{}
-					if v, ok := lwMap["line_width"]; ok {
-						lw.LineWidth = v.(int)
-					}
-					if s, ok := lwMap["series_overrides"]; ok {
-						for _, so := range s.([]interface{}) {
-							if so == nil {
-								continue
-							}
-							som := so.(map[string]interface{})
-							override := dashboards.DashboardWidgetChartStylesLineWidthOverride{}
-							if v, ok := som["series_name"]; ok {
-								override.SeriesName = v.(string)
-							}
-							if v, ok := som["line_width"]; ok {
-								override.LineWidth = v.(int)
-							}
-							lw.SeriesOverrides = append(lw.SeriesOverrides, override)
-						}
-					}
-					result.LineWidths = lw
-					hasContent = true
-				}
-			}
-
-			if ptInterface, ok := chartStylesMap["point_types"]; ok {
-				ptList := ptInterface.([]interface{})
-				if len(ptList) > 0 && ptList[0] != nil {
-					ptMap := ptList[0].(map[string]interface{})
-					pt := &dashboards.DashboardWidgetChartStylesPointTypes{}
-					if v, ok := ptMap["point_type"]; ok {
-						pt.PointType = v.(string)
-					}
-					if s, ok := ptMap["series_overrides"]; ok {
-						for _, so := range s.([]interface{}) {
-							if so == nil {
-								continue
-							}
-							som := so.(map[string]interface{})
-							override := dashboards.DashboardWidgetChartStylesPointTypeOverride{}
-							if v, ok := som["series_name"]; ok {
-								override.SeriesName = v.(string)
-							}
-							if v, ok := som["point_type"]; ok {
-								override.PointType = v.(string)
-							}
-							pt.SeriesOverrides = append(pt.SeriesOverrides, override)
-						}
-					}
-					result.PointTypes = pt
-					hasContent = true
-				}
-			}
-
-			if hasContent {
-				return result
 			}
 		}
 	}
+
+	if lw := expandChartStylesLineWidths(chartStylesMap); lw != nil {
+		result.LineWidths = lw
+		hasContent = true
+	}
+
+	if pt := expandChartStylesPointTypes(chartStylesMap); pt != nil {
+		result.PointTypes = pt
+		hasContent = true
+	}
+
+	if hasContent {
+		return result
+	}
 	return nil
+}
+
+func expandChartStylesLineWidths(m map[string]interface{}) *dashboards.DashboardWidgetChartStylesLineWidths {
+	lwInterface, ok := m["line_widths"]
+	if !ok {
+		return nil
+	}
+	lwList := lwInterface.([]interface{})
+	if len(lwList) == 0 || lwList[0] == nil {
+		return nil
+	}
+	lwMap := lwList[0].(map[string]interface{})
+	lw := &dashboards.DashboardWidgetChartStylesLineWidths{}
+	if v, ok := lwMap["line_width"]; ok {
+		lw.LineWidth = v.(int)
+	}
+	if s, ok := lwMap["series_overrides"]; ok {
+		for _, so := range s.([]interface{}) {
+			if so == nil {
+				continue
+			}
+			som := so.(map[string]interface{})
+			override := dashboards.DashboardWidgetChartStylesLineWidthOverride{}
+			if v, ok := som["series_name"]; ok {
+				override.SeriesName = v.(string)
+			}
+			if v, ok := som["line_width"]; ok {
+				override.LineWidth = v.(int)
+			}
+			lw.SeriesOverrides = append(lw.SeriesOverrides, override)
+		}
+	}
+	return lw
+}
+
+func expandChartStylesPointTypes(m map[string]interface{}) *dashboards.DashboardWidgetChartStylesPointTypes {
+	ptInterface, ok := m["point_types"]
+	if !ok {
+		return nil
+	}
+	ptList := ptInterface.([]interface{})
+	if len(ptList) == 0 || ptList[0] == nil {
+		return nil
+	}
+	ptMap := ptList[0].(map[string]interface{})
+	pt := &dashboards.DashboardWidgetChartStylesPointTypes{}
+	if v, ok := ptMap["point_type"]; ok {
+		pt.PointType = v.(string)
+	}
+	if s, ok := ptMap["series_overrides"]; ok {
+		for _, so := range s.([]interface{}) {
+			if so == nil {
+				continue
+			}
+			som := so.(map[string]interface{})
+			override := dashboards.DashboardWidgetChartStylesPointTypeOverride{}
+			if v, ok := som["series_name"]; ok {
+				override.SeriesName = v.(string)
+			}
+			if v, ok := som["point_type"]; ok {
+				override.PointType = v.(string)
+			}
+			pt.SeriesOverrides = append(pt.SeriesOverrides, override)
+		}
+	}
+	return pt
 }
 
 func expandDashboardWidgetChartTypes(w map[string]interface{}, key string) *dashboards.DashboardWidgetChartTypes {
