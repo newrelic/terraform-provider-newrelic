@@ -2307,7 +2307,7 @@ func TestAccNewRelicOneDashboard_ColorPalette(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.bar", 0),
 					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.colors.0.color_palette", "dynamic"),
-					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_bar.0.colors.0.color_palette", "sequential_blue"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_bar.0.colors.0.color_palette", "sequentialBlue"),
 				),
 			},
 			{
@@ -2595,7 +2595,7 @@ resource "newrelic_one_dashboard" "bar" {
       }
 
       colors {
-        color_palette = "sequential_blue"
+        color_palette = "sequentialBlue"
       }
     }
   }

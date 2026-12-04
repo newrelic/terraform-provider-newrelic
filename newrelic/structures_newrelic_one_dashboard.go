@@ -2362,10 +2362,12 @@ func validateDashboardVariableOptions(d *schema.ResourceDiff) error {
 					return errors.New("`options` block(s) specified cannot be empty")
 				}
 				optionMap := o.(map[string]interface{})
-				_, ignoreTimeRangeOk := optionMap["ignore_time_range"]
+				ignoreTimeRange, ignoreTimeRangeOk := optionMap["ignore_time_range"]
 				variableType, variableTypeOk := variableMap["type"]
 				if ignoreTimeRangeOk && variableTypeOk && variableType != "nrql" {
-					return errors.New("`ignore_time_range` in `options` can only be used with the variable type `nrql`")
+					if ignoreTimeRangeBool, ok := ignoreTimeRange.(bool); ok && ignoreTimeRangeBool {
+						return errors.New("`ignore_time_range` in `options` can only be used with the variable type `nrql`")
+					}
 				}
 
 				// show_apply_action validation - only valid when is_multi_selection is true
