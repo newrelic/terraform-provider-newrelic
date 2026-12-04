@@ -1583,40 +1583,58 @@ func flattenVariableNRQLQuery(in *entities.DashboardVariableNRQLQuery, configAcc
 }
 
 func flattenVariableOptions(in *entities.DashboardVariableOptions, d *schema.ResourceData, index int) []interface{} {
-	// fetching the contents of the variable at the specified index (in the list of variables)
-	// and subsequently, finding its options field
-	variableFetched := d.Get(fmt.Sprintf("variable.%d", index)).(map[string]interface{})
-	optionsOfVariableFetched, optionsOfVariableFetchedOk := variableFetched["options"]
-	if !optionsOfVariableFetchedOk {
-		return nil
-	}
-	options := optionsOfVariableFetched.([]interface{})
-	if len(options) == 0 {
-		// if nothing exists in the options list in the state (configuration), "do nothing", to avoid drift
-		// this is required to make options -> ignore_time_range backward compatible and show no drift
-		// when customer configuration does not comprise these attributes
+	if in == nil {
 		return nil
 	}
 
-	// else, only if the options list has something, get the value of ignore_time_range
-	// (set it to the value of ignore_time_range seen in the response returned by the API)
-	out := make([]interface{}, 1)
+	// Check if the options block exists in the current state (needed for backward compat).
+	// On import d.Get returns zero-value state, so we fall through to the API-driven path.
+	variableFetched, _ := d.Get(fmt.Sprintf("variable.%d", index)).(map[string]interface{})
+	var existingOption map[string]interface{}
+	if opts, ok := variableFetched["options"]; ok {
+		if optsList, ok := opts.([]interface{}); ok && len(optsList) > 0 && optsList[0] != nil {
+			existingOption, _ = optsList[0].(map[string]interface{})
+		}
+	}
+
 	n := make(map[string]interface{})
-	option := options[0].(map[string]interface{})
-	if _, excludedFetchedOk := option["excluded"]; excludedFetchedOk {
-		n["excluded"] = in.Excluded
+
+	// For each option field: write it if (a) it was already in state or (b) the API returned a non-zero value.
+	// This ensures import populates the block when the API has data, while still suppressing
+	// zero-value noise for fields that were never configured (backward compat).
+	if existingOption != nil {
+		if _, ok := existingOption["excluded"]; ok || in.Excluded {
+			n["excluded"] = in.Excluded
+		}
+		if _, ok := existingOption["ignore_time_range"]; ok || in.IgnoreTimeRange {
+			n["ignore_time_range"] = in.IgnoreTimeRange
+		}
+		if _, ok := existingOption["show_apply_action"]; ok || in.ShowApplyAction {
+			n["show_apply_action"] = in.ShowApplyAction
+		}
+		if _, ok := existingOption["hidden_on_variables_bar"]; ok || in.HiddenOnVariablesBar {
+			n["hidden_on_variables_bar"] = in.HiddenOnVariablesBar
+		}
+	} else {
+		// Import path or first read: only write fields with non-zero API values.
+		if in.Excluded {
+			n["excluded"] = in.Excluded
+		}
+		if in.IgnoreTimeRange {
+			n["ignore_time_range"] = in.IgnoreTimeRange
+		}
+		if in.ShowApplyAction {
+			n["show_apply_action"] = in.ShowApplyAction
+		}
+		if in.HiddenOnVariablesBar {
+			n["hidden_on_variables_bar"] = in.HiddenOnVariablesBar
+		}
 	}
-	if _, ignoreTimeRangeFetchedOk := option["ignore_time_range"]; ignoreTimeRangeFetchedOk {
-		n["ignore_time_range"] = in.IgnoreTimeRange
+
+	if len(n) == 0 {
+		return nil
 	}
-	if _, showApplyActionOk := option["show_apply_action"]; showApplyActionOk {
-		n["show_apply_action"] = in.ShowApplyAction
-	}
-	if _, hiddenOnVariablesBarOk := option["hidden_on_variables_bar"]; hiddenOnVariablesBarOk {
-		n["hidden_on_variables_bar"] = in.HiddenOnVariablesBar
-	}
-	out[0] = n
-	return out
+	return []interface{}{n}
 }
 
 // return []interface{} because Page is a SetList
