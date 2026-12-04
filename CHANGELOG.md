@@ -1,3 +1,18 @@
+<a name="v3.102.4"></a>
+## [v3.102.4] - 2026-12-01
+### Bug Fixes
+- **notebooks:** add variable block support to newrelic_notebook ([#3282](https://github.com/newrelic/terraform-provider-newrelic/issues/3282))
+
+<a name="v3.102.3"></a>
+## [v3.102.3] - 2026-12-01
+### Bug Fixes
+- **aws:** document and validate AWS Infra 360 (aws_auto_discovery) ([#3292](https://github.com/newrelic/terraform-provider-newrelic/issues/3292))
+
+<a name="v3.102.2"></a>
+## [v3.102.2] - 2026-11-25
+### Bug Fixes
+- **federatedlogs:** make aws connection external_id computed ([#3291](https://github.com/newrelic/terraform-provider-newrelic/issues/3291))
+
 <a name="v3.102.1"></a>
 ## [v3.102.1] - 2026-11-19
 ### Bug Fixes
@@ -3007,7 +3022,10 @@ new synthetics resources use GraphQL API schema
 ## [v0.1.1] - 2017-08-02
 <a name="v0.1.0"></a>
 ## v0.1.0 - 2017-06-21
-[Unreleased]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.1...HEAD
+[Unreleased]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.4...HEAD
+[v3.102.4]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.3...v3.102.4
+[v3.102.3]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.2...v3.102.3
+[v3.102.2]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.1...v3.102.2
 [v3.102.1]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.0...v3.102.1
 [v3.102.0]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.101.12...v3.102.0
 [v3.101.12]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.101.11...v3.101.12
