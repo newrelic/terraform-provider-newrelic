@@ -253,10 +253,10 @@ func TestFlattenDashboardWidget_DescriptionAndLink(t *testing.T) {
 	desc := "my description"
 	linkURL := "https://example.com"
 	dashboard := entities.DashboardWidget{
-		ID:          "widget-1",
-		Title:       "test widget",
-		Description: desc,
-		Link:        &entities.DashboardWidgetLink{URL: linkURL},
+		ID:            "widget-1",
+		Title:         "test widget",
+		Description:   desc,
+		Link:          &entities.DashboardWidgetLink{URL: linkURL},
 		Visualization: entities.DashboardWidgetVisualization{ID: "viz.line"},
 		RawConfiguration: []byte(`{
 			"nrqlQueries": [{"accountId":12345,"query":"FROM Transaction SELECT 1 TIMESERIES"}],

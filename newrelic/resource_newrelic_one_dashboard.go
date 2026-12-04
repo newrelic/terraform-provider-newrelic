@@ -1010,9 +1010,9 @@ func dashboardWidgetChartTypesSchema(deprecated bool) *schema.Schema {
 								Description: "Series name.",
 							},
 							"chart_type": {
-								Type:        schema.TypeString,
-								Optional:    true,
-								Description: "Chart type for this series. Valid values: 'line', 'area'.",
+								Type:         schema.TypeString,
+								Optional:     true,
+								Description:  "Chart type for this series. Valid values: 'line', 'area'.",
 								ValidateFunc: validation.StringInSlice([]string{"line", "area"}, false),
 							},
 						},
