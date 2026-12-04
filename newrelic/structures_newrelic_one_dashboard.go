@@ -1596,11 +1596,10 @@ func flattenVariableOptions(in *entities.DashboardVariableOptions, d *schema.Res
 	}
 
 	if !optionsOfVariableFetchedOk || len(options) == 0 {
-		// if nothing exists in the options list in the state (configuration), only write the
-		// options block if hidden_on_variables_bar is set — this handles both the normal
-		// backward-compat case (no options configured, no drift) and the import case where
-		// d.Get returns a zero-value state but the API has hidden_on_variables_bar=true.
-		if in != nil && in.HiddenOnVariablesBar {
+		// When state is empty (import or first read), only write the options block when the
+		// API returned something non-default. This preserves backward-compat (no options in
+		// config → no drift) while correctly restoring explicit options after import.
+		if in != nil && (in.HiddenOnVariablesBar || in.IgnoreTimeRange || in.Excluded || in.ShowApplyAction) {
 			return []interface{}{map[string]interface{}{
 				"excluded":                in.Excluded,
 				"ignore_time_range":       in.IgnoreTimeRange,
