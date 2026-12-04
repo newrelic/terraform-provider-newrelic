@@ -5,6 +5,7 @@ package newrelic
 import (
 	"testing"
 
+	"github.com/newrelic/newrelic-client-go/v2/pkg/dashboards"
 	"github.com/newrelic/newrelic-client-go/v2/pkg/entities"
 	"github.com/stretchr/testify/assert"
 )
@@ -179,4 +180,91 @@ func TestExpandDashboardBillboardThresholdNullValue(t *testing.T) {
 	assert.Contains(t, out, "critical")
 	assert.NotContains(t, out, "warning")
 	assert.Equal(t, out["critical"], "2")
+}
+
+func TestFlattenDashboardWidgetChartTypes_Basic(t *testing.T) {
+	in := &dashboards.DashboardWidgetChartTypes{
+		SeriesOverrides: []dashboards.DashboardWidgetChartTypesSeriesOverride{
+			{SeriesName: "series1", ChartType: "area"},
+			{SeriesName: "series2", ChartType: "line"},
+		},
+	}
+	out := flattenDashboardWidgetChartTypes(in)
+	list := out.([]interface{})
+	assert.Len(t, list, 1)
+	m := list[0].(map[string]interface{})
+	overrides := m["series_overrides"].([]interface{})
+	assert.Len(t, overrides, 2)
+	first := overrides[0].(map[string]interface{})
+	assert.Equal(t, "series1", first["series_name"])
+	assert.Equal(t, "area", first["chart_type"])
+}
+
+func TestFlattenDashboardWidgetChartTypes_Nil(t *testing.T) {
+	out := flattenDashboardWidgetChartTypes(nil)
+	assert.Nil(t, out)
+}
+
+func TestFlattenDashboardWidgetHiddenColumns_Basic(t *testing.T) {
+	in := []*dashboards.DashboardWidgetHiddenColumn{
+		{ColumnName: "appName"},
+		{ColumnName: "duration"},
+	}
+	out := flattenDashboardWidgetHiddenColumns(in)
+	list := out.([]interface{})
+	assert.Len(t, list, 2)
+	assert.Equal(t, "appName", list[0].(map[string]interface{})["column_name"])
+	assert.Equal(t, "duration", list[1].(map[string]interface{})["column_name"])
+}
+
+func TestFlattenDashboardWidgetHiddenColumns_Empty(t *testing.T) {
+	out := flattenDashboardWidgetHiddenColumns([]*dashboards.DashboardWidgetHiddenColumn{})
+	// empty input returns an empty (non-nil) slice — that is correct behavior
+	list := out.([]interface{})
+	assert.Empty(t, list)
+}
+
+func TestFlattenDashboardWidgetColors_WithColorPalette(t *testing.T) {
+	in := &dashboards.DashboardWidgetColors{
+		ColorPalette: "dynamic",
+		SeriesOverrides: []dashboards.DashboardWidgetColorOverrides{
+			{SeriesName: "series1", Color: "#ff0000"},
+		},
+	}
+	out := flattenDashboardWidgetColors(in)
+	list := out.([]interface{})
+	assert.Len(t, list, 1)
+	m := list[0].(map[string]interface{})
+	assert.Equal(t, "dynamic", m["color_palette"])
+}
+
+func TestFlattenDashboardWidgetColorsTreemap_WithGroupColorMode(t *testing.T) {
+	in := &dashboards.DashboardWidgetColors{
+		GroupColorMode: "categorical",
+	}
+	out := flattenDashboardWidgetColorsTreemap(in)
+	list := out.([]interface{})
+	assert.Len(t, list, 1)
+	m := list[0].(map[string]interface{})
+	assert.Equal(t, "categorical", m["group_color_mode"])
+}
+
+func TestFlattenDashboardWidget_DescriptionAndLink(t *testing.T) {
+	desc := "my description"
+	linkURL := "https://example.com"
+	dashboard := entities.DashboardWidget{
+		ID:            "widget-1",
+		Title:         "test widget",
+		Description:   desc,
+		Link:          &entities.DashboardWidgetLink{URL: linkURL},
+		Visualization: entities.DashboardWidgetVisualization{ID: "viz.line"},
+		RawConfiguration: []byte(`{
+			"nrqlQueries": [{"accountId":12345,"query":"FROM Transaction SELECT 1 TIMESERIES"}],
+			"platformOptions": {"ignoreTimeRange": false}
+		}`),
+	}
+	widgetType, out := flattenDashboardWidget(&dashboard, "abcde")
+	assert.Equal(t, "widget_line", widgetType)
+	assert.Equal(t, desc, out["description"])
+	assert.Equal(t, linkURL, out["link"])
 }
