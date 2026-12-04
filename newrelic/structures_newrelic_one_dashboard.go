@@ -797,7 +797,9 @@ func expandDashboardWidgetInput(w map[string]interface{}, meta interface{}, visu
 		widget.Description = i.(string)
 	}
 	if i, ok := w["link"]; ok {
-		widget.LinkedURL = i.(string)
+		if url := i.(string); url != "" {
+			widget.Link = &dashboards.DashboardWidgetLinkInput{URL: url}
+		}
 	}
 
 	if i, ok := w["linked_entity_guids"]; ok {
