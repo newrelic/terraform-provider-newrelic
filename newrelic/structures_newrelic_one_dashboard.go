@@ -1596,23 +1596,10 @@ func flattenVariableOptions(in *entities.DashboardVariableOptions, d *schema.Res
 	}
 
 	if !optionsOfVariableFetchedOk || len(options) == 0 {
-		// When state is empty (import or first apply), only write the options block when the
-		// API returned a value that differs from the API default. The API default is:
-		//   ignore_time_range=true, hidden_on_variables_bar=false, excluded=false, show_apply_action=false
-		// Writing options for the API default causes drift on every variable that never had an
-		// options block configured (plan shows "remove options" on the next run).
-		// We write options only when something non-default is present:
-		//   - hidden_on_variables_bar=true, excluded=true, show_apply_action=true (non-false defaults)
-		//   - ignore_time_range=false (user explicitly disabled the API's true default)
-		hasNonDefault := in != nil && (in.HiddenOnVariablesBar || in.Excluded || in.ShowApplyAction || !in.IgnoreTimeRange)
-		if hasNonDefault {
-			return []interface{}{map[string]interface{}{
-				"excluded":                in.Excluded,
-				"ignore_time_range":       in.IgnoreTimeRange,
-				"show_apply_action":       in.ShowApplyAction,
-				"hidden_on_variables_bar": in.HiddenOnVariablesBar,
-			}}
-		}
+		// When state has no options block, return nil to avoid drift for variables that
+		// were never configured with options. This is the same behavior as main — the
+		// options block is only written when the user explicitly configured it.
+		// Import tests already use ImportStateVerifyIgnore for "variable.*.options".
 		return nil
 	}
 
