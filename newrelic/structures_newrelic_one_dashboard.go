@@ -512,7 +512,9 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 					return nil, err
 				}
 
-				// treemap colors include group_color_mode — override colors expanded by base
+				// treemap colors include group_color_mode which is not in the base colors schema.
+				// Clear the base colors result and replace with the treemap-specific expansion.
+				rawConfiguration.Colors = nil
 				*rawConfiguration = expandDashboardWidgetColorsTreemapInput(v.(map[string]interface{}), *rawConfiguration)
 
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
@@ -1719,18 +1721,6 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 	if rawCfg.YAxisLeft != nil {
 		out["y_axis_left_min"] = rawCfg.YAxisLeft.Min
 		out["y_axis_left_max"] = rawCfg.YAxisLeft.Max
-		if rawCfg.YAxisLeft.Scale != "" {
-			out["y_axis_left_scale"] = rawCfg.YAxisLeft.Scale
-		}
-	}
-	if rawCfg.ChartTypes != nil {
-		out["chart_types"] = flattenDashboardWidgetChartTypes(rawCfg.ChartTypes)
-	}
-	if rawCfg.UnstableChartTypes != nil {
-		out["unstable_chart_types"] = flattenDashboardWidgetChartTypes(rawCfg.UnstableChartTypes)
-	}
-	if rawCfg.HiddenColumns != nil {
-		out["hidden_columns"] = flattenDashboardWidgetHiddenColumns(rawCfg.HiddenColumns)
 	}
 	if rawCfg.NullValues != nil {
 		out["null_values"] = flattenDashboardWidgetNullValues(rawCfg.NullValues)
@@ -1764,6 +1754,12 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 		widgetType = "widget_area"
 		out["nrql_query"] = flattenDashboardWidgetNRQLQuery(&rawCfg.NRQLQueries)
 
+		if rawCfg.ChartTypes != nil {
+			out["chart_types"] = flattenDashboardWidgetChartTypes(rawCfg.ChartTypes)
+		}
+		if rawCfg.UnstableChartTypes != nil {
+			out["unstable_chart_types"] = flattenDashboardWidgetChartTypes(rawCfg.UnstableChartTypes)
+		}
 		if rawCfg.Tooltip != nil {
 			out["tooltip"] = flattenDashboardWidgetTooltip(rawCfg.Tooltip)
 		}
@@ -1830,8 +1826,15 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 			}
 		}
 
+		if rawCfg.ChartTypes != nil {
+			out["chart_types"] = flattenDashboardWidgetChartTypes(rawCfg.ChartTypes)
+		}
+		if rawCfg.UnstableChartTypes != nil {
+			out["unstable_chart_types"] = flattenDashboardWidgetChartTypes(rawCfg.UnstableChartTypes)
+		}
+
 		// check if 'YAxisRight' in the rawConfiguration of the fetched widget is not null. If it isn't, proceed
-		// with extracting values out of the fetched 'YAxisRight' and assigning them to respective attributes in thje configuration
+		// with extracting values out of the fetched 'YAxisRight' and assigning them to respective attributes in the configuration
 		if rawCfg.YAxisRight != nil {
 			out["y_axis_right"] = flattenDashboardLineWidgetYAxisRight(rawCfg.YAxisRight)
 		}
@@ -1857,6 +1860,12 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 		widgetType = "widget_stacked_bar"
 		out["nrql_query"] = flattenDashboardWidgetNRQLQuery(&rawCfg.NRQLQueries)
 
+		if rawCfg.ChartTypes != nil {
+			out["chart_types"] = flattenDashboardWidgetChartTypes(rawCfg.ChartTypes)
+		}
+		if rawCfg.UnstableChartTypes != nil {
+			out["unstable_chart_types"] = flattenDashboardWidgetChartTypes(rawCfg.UnstableChartTypes)
+		}
 		if rawCfg.Tooltip != nil {
 			out["tooltip"] = flattenDashboardWidgetTooltip(rawCfg.Tooltip)
 		}
@@ -1869,6 +1878,9 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 		out["nrql_query"] = flattenDashboardWidgetNRQLQuery(&rawCfg.NRQLQueries)
 		out["filter_current_dashboard"] = filterCurrentDashboard
 
+		if rawCfg.HiddenColumns != nil {
+			out["hidden_columns"] = flattenDashboardWidgetHiddenColumns(rawCfg.HiddenColumns)
+		}
 		if rawCfg.InitialSorting != nil {
 			initialSorting := flattenDashboardWidgetInitialSorting(rawCfg.InitialSorting)
 			if initialSorting != nil {
@@ -2214,7 +2226,11 @@ func flattenDashboardWidgetColorsTreemap(in *dashboards.DashboardWidgetColors) i
 }
 
 func flattenDashboardWidgetChartTypes(in *dashboards.DashboardWidgetChartTypes) interface{} {
-	if in == nil {
+	if in == nil || len(in.SeriesOverrides) == 0 {
+		// An empty struct (no overrides) is indistinguishable from nil after a round-trip:
+		// expand sends nothing for an empty list, so the API omits the field entirely.
+		// Returning nil here prevents writing a meaningless block that drift-detection
+		// would then want to remove on the next plan.
 		return nil
 	}
 	out := make([]interface{}, 1)

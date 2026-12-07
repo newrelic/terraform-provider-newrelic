@@ -1030,6 +1030,11 @@ func dashboardWidgetChartTypesSchema(deprecated bool) *schema.Schema {
 func dashboardWidgetTreemapSchemaElem() *schema.Resource {
 	s := dashboardWidgetSchemaBase()
 
+	// chart_styles is not supported by the treemap API endpoint; remove it to
+	// prevent silent data loss (expand ignores it, API never returns it, next
+	// read removes it from state → perpetual drift).
+	delete(s, "chart_styles")
+
 	// Treemap uses colors with group_color_mode (not in base colors schema)
 	// Override colors with treemap-specific version
 	delete(s, "colors")
