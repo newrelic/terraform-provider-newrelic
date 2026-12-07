@@ -310,6 +310,7 @@ The following arguments are supported:
   * `widget_pie` - (Optional) A nested block that describes a Pie widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
   * `widget_log_table` - (Optional) A nested block that describes a Log Table widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
   * `widget_table` - (Optional) A nested block that describes a Table widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
+  * `widget_treemap` - (Optional) A nested block that describes a Treemap widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
 
 
 In addition to all arguments above, the following attributes are exported:
@@ -414,7 +415,116 @@ Each widget type supports an additional set of arguments:
   * `widget_treemap`
     * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
     * `colors` - (Optional) A nested block that describes color configuration. Supports `group_color_mode` (treemap-specific, see below) in addition to the standard colors attributes.
-        
+
+**Examples of new widget attributes:**
+
+Widget with `description` and `link`:
+```hcl
+widget_line {
+  title       = "Transaction Duration"
+  description = "Average transaction duration over time. Investigate spikes with the linked runbook."
+  link        = "https://wiki.example.com/runbook/transaction-duration"
+  row         = 1
+  column      = 1
+  width       = 12
+  height      = 3
+
+  nrql_query {
+    query = "FROM Transaction SELECT average(duration) TIMESERIES"
+  }
+}
+```
+
+Line widget with logarithmic Y axis scale:
+```hcl
+widget_line {
+  title             = "Error Rate (log scale)"
+  y_axis_left_scale = "logarithmic"
+  row               = 1
+  column            = 1
+
+  nrql_query {
+    query = "FROM Transaction SELECT percentage(count(*), WHERE error IS true) TIMESERIES"
+  }
+}
+```
+
+Table widget with hidden columns:
+```hcl
+widget_table {
+  title  = "Transactions (without internal columns)"
+  row    = 1
+  column = 1
+
+  nrql_query {
+    query = "FROM Transaction SELECT *"
+  }
+
+  hidden_columns {
+    column_name = "guid"
+  }
+  hidden_columns {
+    column_name = "nr.apdexPerfZone"
+  }
+}
+```
+
+Treemap widget with group color mode:
+```hcl
+widget_treemap {
+  title  = "Transactions by App"
+  row    = 4
+  column = 1
+
+  nrql_query {
+    query = "FROM Transaction SELECT count(*) FACET appName"
+  }
+
+  colors {
+    group_color_mode = "categorical"
+  }
+}
+```
+
+Widget with `color_palette`:
+```hcl
+widget_bar {
+  title  = "Request Rate by App"
+  row    = 1
+  column = 1
+
+  nrql_query {
+    query = "FROM Transaction SELECT rate(count(*), 1 minute) FACET appName"
+  }
+
+  colors {
+    color_palette = "sequentialBlue"
+  }
+}
+```
+
+Variable with `hidden_on_variables_bar`:
+```hcl
+variable {
+  name                 = "env"
+  title                = "Environment"
+  type                 = "enum"
+  replacement_strategy = "default"
+
+  item {
+    title = "Production"
+    value = "prod"
+  }
+  item {
+    title = "Staging"
+    value = "staging"
+  }
+
+  options {
+    hidden_on_variables_bar = true
+  }
+}
+```
 
 ### Nested `data_format` blocks
 
@@ -687,7 +797,7 @@ The following arguments are supported:
 The following arguments are supported:
 
 * `color` - (Optional) Choose a color to customize the color of your charts per series in area, bar, line, pie, and stacked bar charts. Accepted values are RGB, HEX, or HSL code.
-* `color_palette` - (Optional) Set a color palette for the widget. Accepted values are `consistent`, `dynamic`, and `sequential_blue`. Supported on all widget types that use a `colors` block.
+* `color_palette` - (Optional) Set a color palette for the widget. Accepted values are `consistent`, `dynamic`, and `sequentialBlue`. Supported on all widget types that use a `colors` block.
 * `group_color_mode` - (Optional) Set the color grouping mode for treemap widgets. Accepted values are `categorical` and `sequential`. Only applicable to `widget_treemap`.
 * `series_overrides` - (Optional) A Nested block which will take two string attributes `color` and `series_name`. This nested block is used to customize colors of individual series.
 
@@ -723,10 +833,10 @@ The following arguments are supported:
     * `series_name` - (Required) The name of the series to override.
     * `line_width` - (Required) The line width for this series. Accepted values are `1`, `2`, `3`, `4`.
 * `point_types` - (Optional) A nested block (supported on `widget_line` and `widget_area`) that configures point type settings. Contains the following attributes:
-  * `point_type` - (Optional) The global point type for all series. Accepted values are `none`, `circle`, `square`, `triangle`.
+  * `point_type` - (Optional) The global point type for all series. Accepted values are `none`, `circle`, `square`, `diamond`.
   * `series_overrides` - (Optional) A list of nested blocks for per-series point type overrides, each with:
     * `series_name` - (Required) The name of the series to override.
-    * `point_type` - (Required) The point type for this series. Accepted values are `none`, `circle`, `square`, `triangle`.
+    * `point_type` - (Required) The point type for this series. Accepted values are `none`, `circle`, `square`, `diamond`.
 
 **Examples:**
 
@@ -775,7 +885,7 @@ The following arguments are supported:
 
 * `series_overrides` - (Optional) A list of nested blocks, each specifying a per-series chart type override:
   * `series_name` - (Required) The name of the series to override.
-  * `chart_type` - (Required) The chart type to use for this series. Accepted values are `area`, `line`, `bar`, `stacked_bar`.
+  * `chart_type` - (Required) The chart type to use for this series. Accepted values are `area` and `line`.
 
 -> **NOTE:** `unstable_chart_types` is a deprecated alias for `chart_types`. Use `chart_types` instead. The `unstable_chart_types` attribute will be removed in a future release.
 
