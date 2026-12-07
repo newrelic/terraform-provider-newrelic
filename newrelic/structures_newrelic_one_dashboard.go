@@ -1596,10 +1596,16 @@ func flattenVariableOptions(in *entities.DashboardVariableOptions, d *schema.Res
 	}
 
 	if !optionsOfVariableFetchedOk || len(options) == 0 {
-		// When state is empty (import or first read), only write the options block when the
-		// API returned something non-default. This preserves backward-compat (no options in
-		// config → no drift) while correctly restoring explicit options after import.
-		if in != nil && (in.HiddenOnVariablesBar || in.IgnoreTimeRange || in.Excluded || in.ShowApplyAction) {
+		// When state is empty (import or first apply), only write the options block when the
+		// API returned a value that differs from the API default. The API default is:
+		//   ignore_time_range=true, hidden_on_variables_bar=false, excluded=false, show_apply_action=false
+		// Writing options for the API default causes drift on every variable that never had an
+		// options block configured (plan shows "remove options" on the next run).
+		// We write options only when something non-default is present:
+		//   - hidden_on_variables_bar=true, excluded=true, show_apply_action=true (non-false defaults)
+		//   - ignore_time_range=false (user explicitly disabled the API's true default)
+		hasNonDefault := in != nil && (in.HiddenOnVariablesBar || in.Excluded || in.ShowApplyAction || !in.IgnoreTimeRange)
+		if hasNonDefault {
 			return []interface{}{map[string]interface{}{
 				"excluded":                in.Excluded,
 				"ignore_time_range":       in.IgnoreTimeRange,
