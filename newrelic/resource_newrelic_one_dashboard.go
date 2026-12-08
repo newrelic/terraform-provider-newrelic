@@ -482,67 +482,80 @@ func dashboardWidgetChartStylesSchemaElem() *schema.Resource {
 					},
 				},
 			},
-			"line_widths": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				MaxItems:    1,
-				Description: "Global line width and per-series overrides. Applicable to line widgets.",
-				Elem: &schema.Resource{
-					Schema: map[string]*schema.Schema{
-						"line_width": {
-							Type:        schema.TypeInt,
-							Optional:    true,
-							Description: "Global line width for all series.",
-						},
-						"series_overrides": {
-							Type:     schema.TypeList,
-							Optional: true,
-							Elem: &schema.Resource{
-								Schema: map[string]*schema.Schema{
-									"series_name": {
-										Type:        schema.TypeString,
-										Optional:    true,
-										Description: "Series name.",
-									},
-									"line_width": {
-										Type:        schema.TypeInt,
-										Optional:    true,
-										Description: "Line width for this series.",
-									},
-								},
+		},
+	}
+}
+
+// dashboardWidgetChartStylesLineWidthsSchema returns the line_widths sub-schema for chart_styles.
+// Only inject this into widget types whose expand calls expandDashboardWidgetChartStylesFull
+// (viz.line, viz.area, viz.stacked_bar). Do not add to the base schema — other widget types
+// use narrower expand functions that never read these fields.
+func dashboardWidgetChartStylesLineWidthsSchema() *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeList,
+		Optional:    true,
+		MaxItems:    1,
+		Description: "Global line width and per-series overrides. Applicable to line and area widgets.",
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"line_width": {
+					Type:        schema.TypeInt,
+					Optional:    true,
+					Description: "Global line width for all series.",
+				},
+				"series_overrides": {
+					Type:     schema.TypeList,
+					Optional: true,
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"series_name": {
+								Type:        schema.TypeString,
+								Required:    true,
+								Description: "Series name to override.",
+							},
+							"line_width": {
+								Type:        schema.TypeInt,
+								Optional:    true,
+								Description: "Line width for this series.",
 							},
 						},
 					},
 				},
 			},
-			"point_types": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				MaxItems:    1,
-				Description: "Global point type and per-series overrides. Applicable to line and area widgets.",
-				Elem: &schema.Resource{
-					Schema: map[string]*schema.Schema{
-						"point_type": {
-							Type:        schema.TypeString,
-							Optional:    true,
-							Description: "Global point type for all series (e.g., 'circle', 'square', 'none').",
-						},
-						"series_overrides": {
-							Type:     schema.TypeList,
-							Optional: true,
-							Elem: &schema.Resource{
-								Schema: map[string]*schema.Schema{
-									"series_name": {
-										Type:        schema.TypeString,
-										Optional:    true,
-										Description: "Series name.",
-									},
-									"point_type": {
-										Type:        schema.TypeString,
-										Optional:    true,
-										Description: "Point type for this series.",
-									},
-								},
+		},
+	}
+}
+
+// dashboardWidgetChartStylesPointTypesSchema returns the point_types sub-schema for chart_styles.
+// Only inject this into widget types whose expand calls expandDashboardWidgetChartStylesFull
+// (viz.line, viz.area, viz.stacked_bar).
+func dashboardWidgetChartStylesPointTypesSchema() *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeList,
+		Optional:    true,
+		MaxItems:    1,
+		Description: "Global point type and per-series overrides. Applicable to line and area widgets.",
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"point_type": {
+					Type:        schema.TypeString,
+					Optional:    true,
+					Description: "Global point type for all series. Valid values: 'none', 'circle', 'square', 'diamond'.",
+				},
+				"series_overrides": {
+					Type:     schema.TypeList,
+					Optional: true,
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"series_name": {
+								Type:        schema.TypeString,
+								Required:    true,
+								Description: "Series name to override.",
+							},
+							"point_type": {
+								Type:        schema.TypeString,
+								Optional:    true,
+								Description: "Point type for this series.",
 							},
 						},
 					},
@@ -682,6 +695,11 @@ func dashboardWidgetAreaSchemaElem() *schema.Resource {
 	s["chart_types"] = dashboardWidgetChartTypesSchema(false)
 	s["unstable_chart_types"] = dashboardWidgetChartTypesSchema(true)
 	s["tooltip"] = dashboardWidgetTooltipSchema()
+
+	// line_widths and point_types are only valid for area/line/stacked_bar; inject here
+	// so they don't silently appear (and silently do nothing) on other widget types.
+	s["chart_styles"].Elem.(*schema.Resource).Schema["line_widths"] = dashboardWidgetChartStylesLineWidthsSchema()
+	s["chart_styles"].Elem.(*schema.Resource).Schema["point_types"] = dashboardWidgetChartStylesPointTypesSchema()
 
 	return &schema.Resource{
 		Schema: s,
@@ -869,6 +887,9 @@ func dashboardWidgetLineSchemaElem() *schema.Resource {
 
 	s["tooltip"] = dashboardWidgetTooltipSchema()
 
+	s["chart_styles"].Elem.(*schema.Resource).Schema["line_widths"] = dashboardWidgetChartStylesLineWidthsSchema()
+	s["chart_styles"].Elem.(*schema.Resource).Schema["point_types"] = dashboardWidgetChartStylesPointTypesSchema()
+
 	return &schema.Resource{
 		Schema: s,
 	}
@@ -904,6 +925,9 @@ func dashboardWidgetStackedBarSchemaElem() *schema.Resource {
 	s["chart_types"] = dashboardWidgetChartTypesSchema(false)
 	s["unstable_chart_types"] = dashboardWidgetChartTypesSchema(true)
 	s["tooltip"] = dashboardWidgetTooltipSchema()
+
+	s["chart_styles"].Elem.(*schema.Resource).Schema["line_widths"] = dashboardWidgetChartStylesLineWidthsSchema()
+	s["chart_styles"].Elem.(*schema.Resource).Schema["point_types"] = dashboardWidgetChartStylesPointTypesSchema()
 
 	return &schema.Resource{
 		Schema: s,

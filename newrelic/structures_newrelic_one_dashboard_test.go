@@ -249,6 +249,54 @@ func TestFlattenDashboardWidgetColorsTreemap_WithGroupColorMode(t *testing.T) {
 	assert.Equal(t, "categorical", m["group_color_mode"])
 }
 
+// TestFlattenDashboardWidgetColorsTreemap_PreservesBaseFields verifies that the treemap flatten
+// delegates to the base colors flatten correctly, so base fields (color, series_overrides,
+// color_palette) are not silently dropped when group_color_mode is also set.
+func TestFlattenDashboardWidgetColorsTreemap_PreservesBaseFields(t *testing.T) {
+	in := &dashboards.DashboardWidgetColors{
+		Color:        "#aabbcc",
+		ColorPalette: "sequentialBlue",
+		GroupColorMode: "sequential",
+		SeriesOverrides: []dashboards.DashboardWidgetColorOverrides{
+			{SeriesName: "s1", Color: "#111111"},
+		},
+	}
+	out := flattenDashboardWidgetColorsTreemap(in)
+	list := out.([]interface{})
+	assert.Len(t, list, 1)
+	m := list[0].(map[string]interface{})
+	assert.Equal(t, "#aabbcc", m["color"])
+	assert.Equal(t, "sequentialBlue", m["color_palette"])
+	assert.Equal(t, "sequential", m["group_color_mode"])
+	overrides := m["series_overrides"].([]interface{})
+	assert.Len(t, overrides, 1)
+	assert.Equal(t, "s1", overrides[0].(map[string]interface{})["series_name"])
+}
+
+// TestExpandDashboardWidgetColorsTreemapInput_RoundTrip verifies expand picks up
+// group_color_mode alongside the base fields (color, series_overrides, color_palette).
+func TestExpandDashboardWidgetColorsTreemapInput_RoundTrip(t *testing.T) {
+	w := map[string]interface{}{
+		"colors": []interface{}{
+			map[string]interface{}{
+				"color":            "#ffffff",
+				"color_palette":    "dynamic",
+				"group_color_mode": "categorical",
+				"series_overrides": []interface{}{
+					map[string]interface{}{"series_name": "Alpha", "color": "#ff0000"},
+				},
+			},
+		},
+	}
+	cfg := expandDashboardWidgetColorsTreemapInput(w, dashboards.RawConfiguration{})
+	assert.NotNil(t, cfg.Colors)
+	assert.Equal(t, "#ffffff", cfg.Colors.Color)
+	assert.Equal(t, "dynamic", cfg.Colors.ColorPalette)
+	assert.Equal(t, "categorical", cfg.Colors.GroupColorMode)
+	assert.Len(t, cfg.Colors.SeriesOverrides, 1)
+	assert.Equal(t, "Alpha", cfg.Colors.SeriesOverrides[0].SeriesName)
+}
+
 func TestFlattenDashboardWidget_DescriptionAndLink(t *testing.T) {
 	desc := "my description"
 	linkURL := "https://example.com"

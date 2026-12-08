@@ -1147,44 +1147,21 @@ func expandDashboardWidgetChartStylesGradient(w map[string]interface{}) *dashboa
 }
 
 func expandDashboardWidgetColorsTreemapInput(w map[string]interface{}, cfg dashboards.RawConfiguration) dashboards.RawConfiguration {
+	// Reuse the base expand (color, series_overrides, color_palette) then patch
+	// group_color_mode, which is the only treemap-specific field.
+	cfg = expandDashboardWidgetColorsInput(w, cfg)
+	if cfg.Colors == nil {
+		return cfg
+	}
 	if q, ok := w["colors"]; ok {
-		colors := q.([]interface{})
-		if len(colors) == 0 {
-			return cfg
-		}
-		var n dashboards.DashboardWidgetColors
-		for _, y := range colors {
+		for _, y := range q.([]interface{}) {
 			if y == nil {
 				continue
 			}
-			z := y.(map[string]interface{})
-			if v, ok := z["color"]; ok {
-				n.Color = v.(string)
-			}
-			if s, ok := z["series_overrides"]; ok {
-				for _, so := range s.([]interface{}) {
-					if so == nil {
-						continue
-					}
-					som := so.(map[string]interface{})
-					override := dashboards.DashboardWidgetColorOverrides{}
-					if v, ok := som["color"]; ok {
-						override.Color = v.(string)
-					}
-					if v, ok := som["series_name"]; ok {
-						override.SeriesName = v.(string)
-					}
-					n.SeriesOverrides = append(n.SeriesOverrides, override)
-				}
-			}
-			if v, ok := z["color_palette"]; ok {
-				n.ColorPalette = v.(string)
-			}
-			if v, ok := z["group_color_mode"]; ok {
-				n.GroupColorMode = v.(string)
+			if v, ok := y.(map[string]interface{})["group_color_mode"]; ok {
+				cfg.Colors.GroupColorMode = v.(string)
 			}
 		}
-		cfg.Colors = &n
 	}
 	return cfg
 }
@@ -1728,7 +1705,9 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 	if rawCfg.Units != nil {
 		out["units"] = flattenDashboardWidgetUnits(rawCfg.Units)
 	}
-	if rawCfg.Colors != nil {
+	// viz.treemap uses a different colors schema (adds group_color_mode); skip the generic
+	// flatten here and let the viz.treemap case below write the correct value instead.
+	if rawCfg.Colors != nil && in.Visualization.ID != "viz.treemap" {
 		out["colors"] = flattenDashboardWidgetColors(rawCfg.Colors)
 	}
 	if rawCfg.ChartStyles != nil {
@@ -2204,24 +2183,13 @@ func flattenDashboardWidgetColors(in *dashboards.DashboardWidgetColors) interfac
 }
 
 func flattenDashboardWidgetColorsTreemap(in *dashboards.DashboardWidgetColors) interface{} {
-	out := make([]interface{}, 1)
-	k := make(map[string]interface{})
-	k["color"] = in.Color
-	seriesOverrides := make([]interface{}, len(in.SeriesOverrides))
-	for i, v := range in.SeriesOverrides {
-		m := make(map[string]interface{})
-		m["color"] = v.Color
-		m["series_name"] = v.SeriesName
-		seriesOverrides[i] = m
-	}
-	k["series_overrides"] = seriesOverrides
-	if in.ColorPalette != "" {
-		k["color_palette"] = in.ColorPalette
-	}
+	// Build the base colors block (color, series_overrides, color_palette) then add
+	// group_color_mode, which is the only field that differs for treemap.
+	out := flattenDashboardWidgetColors(in).([]interface{})
+	k := out[0].(map[string]interface{})
 	if in.GroupColorMode != "" {
 		k["group_color_mode"] = in.GroupColorMode
 	}
-	out[0] = k
 	return out
 }
 
