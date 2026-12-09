@@ -697,9 +697,8 @@ func dashboardWidgetAreaSchemaElem() *schema.Resource {
 	s["tooltip"] = dashboardWidgetTooltipSchema()
 	s["formulas"] = dashboardWidgetFormulasSchema()
 
-	// line_widths and point_types are only valid for area/line/stacked_bar; inject here
-	// so they don't silently appear (and silently do nothing) on other widget types.
-	s["chart_styles"].Elem.(*schema.Resource).Schema["line_widths"] = dashboardWidgetChartStylesLineWidthsSchema()
+	// point_types is valid for area and line only (not stacked_bar); inject here.
+	// line_widths is line-only per viz docs.
 	s["chart_styles"].Elem.(*schema.Resource).Schema["point_types"] = dashboardWidgetChartStylesPointTypesSchema()
 
 	return &schema.Resource{
@@ -931,8 +930,8 @@ func dashboardWidgetStackedBarSchemaElem() *schema.Resource {
 	s["tooltip"] = dashboardWidgetTooltipSchema()
 	s["formulas"] = dashboardWidgetFormulasSchema()
 
-	s["chart_styles"].Elem.(*schema.Resource).Schema["line_widths"] = dashboardWidgetChartStylesLineWidthsSchema()
-	s["chart_styles"].Elem.(*schema.Resource).Schema["point_types"] = dashboardWidgetChartStylesPointTypesSchema()
+	// Stacked bar supports gradient only in chartStyles (no lineWidths, pointTypes, lineInterpolation).
+	delete(s["chart_styles"].Elem.(*schema.Resource).Schema, "line_interpolation")
 
 	return &schema.Resource{
 		Schema: s,
