@@ -536,7 +536,7 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				// Set tooltip
 				rawConfiguration.Tooltip = expandDashboardWidgetConfigurationTooltipInput(d, pageIndex, widgetIndex)
 
-				// Set chart styles (stacked_bar supports gradient)
+				// Set chart styles (stacked_bar supports gradient and chartTypes; no lineWidths/pointTypes/lineInterpolation)
 				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesFull(v.(map[string]interface{}))
 
 				// Set chart types
