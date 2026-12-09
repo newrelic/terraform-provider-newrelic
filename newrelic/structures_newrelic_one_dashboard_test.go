@@ -254,8 +254,8 @@ func TestFlattenDashboardWidgetColorsTreemap_WithGroupColorMode(t *testing.T) {
 // color_palette) are not silently dropped when group_color_mode is also set.
 func TestFlattenDashboardWidgetColorsTreemap_PreservesBaseFields(t *testing.T) {
 	in := &dashboards.DashboardWidgetColors{
-		Color:        "#aabbcc",
-		ColorPalette: "sequentialBlue",
+		Color:          "#aabbcc",
+		ColorPalette:   "sequentialBlue",
 		GroupColorMode: "sequential",
 		SeriesOverrides: []dashboards.DashboardWidgetColorOverrides{
 			{SeriesName: "s1", Color: "#111111"},
