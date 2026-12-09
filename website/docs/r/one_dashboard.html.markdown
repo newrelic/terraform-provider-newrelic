@@ -151,7 +151,12 @@ resource "newrelic_one_dashboard" "exampledash" {
       y_axis_left_zero = true
       y_axis_left_min = 0
       y_axis_left_max = 1
-      
+      y_axis_left_scale = "linear"
+
+      chart_styles {
+        line_interpolation = "smooth"
+      }
+
       tooltip {
         mode = "single"
       }
@@ -415,93 +420,6 @@ Each widget type supports an additional set of arguments:
   * `widget_treemap`
     * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
     * `colors` - (Optional) A nested block that describes color configuration. Supports `group_color_mode` (treemap-specific, see below) in addition to the standard colors attributes.
-
-**Examples of new widget attributes:**
-
-Widget with `description` and `link`:
-```hcl
-widget_line {
-  title       = "Transaction Duration"
-  description = "Average transaction duration over time. Investigate spikes with the linked runbook."
-  link        = "https://wiki.example.com/runbook/transaction-duration"
-  row         = 1
-  column      = 1
-  width       = 12
-  height      = 3
-
-  nrql_query {
-    query = "FROM Transaction SELECT average(duration) TIMESERIES"
-  }
-}
-```
-
-Line widget with logarithmic Y axis scale:
-```hcl
-widget_line {
-  title             = "Error Rate (log scale)"
-  y_axis_left_scale = "logarithmic"
-  row               = 1
-  column            = 1
-
-  nrql_query {
-    query = "FROM Transaction SELECT percentage(count(*), WHERE error IS true) TIMESERIES"
-  }
-}
-```
-
-Table widget with hidden columns:
-```hcl
-widget_table {
-  title  = "Transactions (without internal columns)"
-  row    = 1
-  column = 1
-
-  nrql_query {
-    query = "FROM Transaction SELECT *"
-  }
-
-  hidden_columns {
-    column_name = "guid"
-  }
-  hidden_columns {
-    column_name = "nr.apdexPerfZone"
-  }
-}
-```
-
-Treemap widget with group color mode:
-```hcl
-widget_treemap {
-  title  = "Transactions by App"
-  row    = 4
-  column = 1
-
-  nrql_query {
-    query = "FROM Transaction SELECT count(*) FACET appName"
-  }
-
-  colors {
-    group_color_mode = "categorical"
-  }
-}
-```
-
-Widget with `color_palette`:
-```hcl
-widget_bar {
-  title  = "Request Rate by App"
-  row    = 1
-  column = 1
-
-  nrql_query {
-    query = "FROM Transaction SELECT rate(count(*), 1 minute) FACET appName"
-  }
-
-  colors {
-    color_palette = "sequentialBlue"
-  }
-}
-```
 
 Variable with `hidden_on_variables_bar`:
 ```hcl
