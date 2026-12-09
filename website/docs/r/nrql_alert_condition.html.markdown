@@ -10,6 +10,8 @@ description: |-
 
 Use this resource to create and manage NRQL alert conditions in New Relic.
 
+A condition is either configured in full, as in the examples below, or created from a [Smart Alerts](https://docs.newrelic.com/docs/alerts/smart-alerts/) condition template, which supplies most of its configuration. A condition from a template takes a `template` block and may set only some of the arguments: see [Conditions from a Template](#conditions-from-a-template).
+
 -> **IMPORTANT!** Version 2.0.0 of the New Relic Terraform Provider introduces some [additional requirements](/providers/newrelic/newrelic/latest/docs/guides/migration_guide_v2) for configuring the provider.
 <br><br>
 Before upgrading to version 2.0.0 or later, it is recommended to upgrade to the most recent 1.x version of the provider and ensure that your environment successfully runs `terraform plan` without unexpected changes.
@@ -83,8 +85,8 @@ The following arguments are supported:
 - `enabled` - (Optional) Whether to enable the alert condition. Valid values are `true` and `false`. Defaults to `true`.
 - `nrql` - (Required without a `template`) A NRQL query. See [NRQL](#nrql) below for details.
 - `term` - (Optional) **DEPRECATED** Use `critical`, and `warning` instead. A list of terms for this condition. See [Terms](#terms) below for details.
-- `critical` - A list containing the `critical` threshold values. At least one `critical` or `warning` threshold must be defined. See [Terms](#terms) below for details.
-- `warning` - A list containing the `warning` threshold values. At least one `critical` or `warning` threshold must be defined. See [Terms](#terms) below for details.
+- `critical` - A list containing the `critical` threshold values. Without a `template`, at least one `critical` or `warning` threshold must be defined. See [Terms](#terms) below for details.
+- `warning` - A list containing the `warning` threshold values. Without a `template`, at least one `critical` or `warning` threshold must be defined. See [Terms](#terms) below for details.
 - `violation_time_limit` - (Optional) **DEPRECATED:** Use `violation_time_limit_seconds` instead. Sets a time limit, in hours, that will automatically force-close a long-lasting incident after the time limit you select. Possible values are `ONE_HOUR`, `TWO_HOURS`, `FOUR_HOURS`, `EIGHT_HOURS`, `TWELVE_HOURS`, `TWENTY_FOUR_HOURS`, `THIRTY_DAYS` (case insensitive).<br>
 <small>\***Note**: One of `violation_time_limit` _or_ `violation_time_limit_seconds` must be set, but not both.</small>
 
@@ -118,9 +120,9 @@ The `nrql` block supports the following arguments:
 
 ## Terms
 
-~> **NOTE:** The direct use of the `term` has been deprecated, and users should use `critical` and `warning` instead.  What follows now applies to the named priority attributes for `critical` and `warning`, but for those attributes the priority is not allowed. At least one `critical` or `warning` term must be defined.
+~> **NOTE:** The direct use of the `term` has been deprecated, and users should use `critical` and `warning` instead.  What follows now applies to the named priority attributes for `critical` and `warning`, but for those attributes the priority is not allowed. Without a `template`, at least one `critical` or `warning` term must be defined.
 
-NRQL alert conditions support up to two terms. At least one `term` must have `priority` set to `critical` and the second optional `term` must have `priority` set to `warning`.
+NRQL alert conditions support up to two terms. Without a `template`, at least one `term` must have `priority` set to `critical` and the second optional `term` must have `priority` set to `warning`.
 
 The `term` block supports the following arguments:
 
@@ -141,9 +143,9 @@ The `term` block supports the following arguments:
 - `threshold_generation` - (Optional) **BETA PREVIEW: the `threshold_generation` field is in limited release and only enabled for preview on a per-account basis.** Changes to how the term's thresholds are generated. See [Threshold Generation](#threshold-generation) below for details.
 - `user_defined_threshold` - (Optional) **BETA PREVIEW: the `user_defined_threshold` field is in limited release and only enabled for preview on a per-account basis.** A threshold for chosen signals, in place of a generated one. Can be repeated. See [User-Defined Thresholds](#user-defined-thresholds) below for details.
 
-~> **NOTE:** When a `critical` or `warning` block is added to this resource, using either `duration` or `threshold_duration` (one of the two) is mandatory. Both of these should not be specified.
+~> **NOTE:** Without a `template`, when a `critical` or `warning` block is added to this resource, using either `duration` or `threshold_duration` (one of the two) is mandatory. Both of these should not be specified.
 
-~> **NOTE:** When a `critical` or `warning` block is added to this resource, using either `time_function` or `threshold_occurrences` (one of the two) is mandatory. Both of these should not be specified.
+~> **NOTE:** Without a `template`, when a `critical` or `warning` block is added to this resource, using either `time_function` or `threshold_occurrences` (one of the two) is mandatory. Both of these should not be specified.
 
 ### Prediction
 
@@ -235,6 +237,8 @@ Generating the thresholds can take several minutes, and `terraform apply` waits 
 
 ~> **NOTE:** A condition with a `template` can't be updated in place: any change to its configuration, including a new template `version`, replaces the condition, and generates its thresholds again.
 
+~> **NOTE:** Adding a `template` block to an existing condition, or removing it, replaces the condition. Without a `template`, the configuration must set everything the template supplied, such as `name`, `nrql` and each term's `threshold`.
+
 ~> **NOTE:** Removing an argument from the configuration of a condition with a `template` doesn't change the condition: it keeps the value last applied. To go back to the template's values, replace the condition, e.g. with `terraform apply -replace`.
 
 ```hcl
@@ -281,6 +285,9 @@ resource "newrelic_nrql_alert_condition" "response_time" {
 
 ## Additional Examples
 
+##### Created from a template
+
+See [Conditions from a Template](#conditions-from-a-template).
 
 ##### Type: `baseline`
 
