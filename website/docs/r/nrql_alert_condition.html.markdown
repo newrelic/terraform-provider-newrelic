@@ -230,8 +230,8 @@ The `template` block supports the following arguments:
 A condition with a `template` may set only these arguments, and `terraform plan` reports an error for any other:
 
 - `account_id`, `policy_id`, `name`, `description`, `title_template` and `aggregation_window`.
-- `nrql.query`. It may only add conditions to the `WHERE` clause of the template's query and attributes to its `FACET` clause.
-- `critical` and `warning`, with only `threshold_duration`, `threshold_generation` and `user_defined_threshold`. A `critical` or `warning` block changes the template's term with that priority, so the template must have one: otherwise `terraform apply` fails. A block the configuration leaves out keeps the template's term.
+- `nrql.query`. It may only add conditions to the `WHERE` clause of the template's query and attributes to its `FACET` clause. The data source doesn't return the template's query: to start from it, for example to add a filter or an attribute for a `threshold_scope`, copy it from the condition's setup in the Smart Alerts UI.
+- `critical` and `warning`, with only `threshold_duration`, `threshold_generation` and `user_defined_threshold`. A `critical` or `warning` block changes the template's term with that priority, so the template must have one: otherwise `terraform apply` fails. Templates currently have only a `critical` term. A block the configuration leaves out keeps the template's term.
 
 Generating the thresholds can take several minutes, and `terraform apply` waits up to 10 minutes for the condition to be created. If it isn't, the apply fails with the reason, and no condition is created.
 
