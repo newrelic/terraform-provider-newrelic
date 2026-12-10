@@ -848,12 +848,15 @@ func testAccCheckNewRelicOneDashboardConfig_PageSimple(pageName string) string {
     name = "` + pageName + `"
 
     widget_bar {
-      title = "foo"
-      row = 4
-      column = 1
+      title        = "foo"
+      row          = 4
+      column       = 1
       refresh_rate = 30000
       nrql_query {
-        query      = "FROM Transaction SELECT count(*) FACET name"
+        query = "FROM Transaction SELECT count(*) FACET name"
+      }
+      colors {
+        color_palette = "consistent"
       }
     }
   }
@@ -1317,6 +1320,8 @@ func testAccCheckNewRelicOneDashboardConfig_PageFullChanged(pageName string, acc
       }
       y_axis_left_zero = true
       y_axis_left_max = 25
+	  y_axis_left_scale = "logarithmic"
+	  description = "Updated line widget"
 	  is_label_visible = true
 	  threshold {
 		from     = 100.1
@@ -1335,6 +1340,30 @@ func testAccCheckNewRelicOneDashboardConfig_PageFullChanged(pageName string, acc
 		y_axis_right_series = ["A", "B"]
 		y_axis_right_min = 0
 		y_axis_right_max = 150
+      }
+
+      chart_styles {
+        line_interpolation = "stepAfter"
+        gradient {
+          enabled = true
+        }
+        line_widths {
+          line_width = 3
+        }
+        point_types {
+          point_type = "circle"
+        }
+      }
+
+      chart_types {
+        series_overrides {
+          series_name = "count(*)"
+          chart_type  = "area"
+        }
+      }
+
+      colors {
+        color_palette = "consistent"
       }
     }
 
@@ -1360,15 +1389,20 @@ func testAccCheckNewRelicOneDashboardConfig_PageFullChanged(pageName string, acc
       row = 13
       column = 1
       nrql_query {
-        query      = "FROM Transaction SELECT average(duration) FACET appName LIMIT 10"
+        query      = "FROM Transaction SELECT average(duration), max(duration) FACET appName LIMIT 10"
       }
 	  threshold {
 		from 		= 100.2
 		to 			= 200.4
 		column_name = "C1"
 		severity 	= "unavailable"
-	  }		
+	  }
       linked_entity_guids = ["MjUyMDUyOHxWSVp8REFTSEJPQVJEfDE2NDYzMDQ"]
+      description = "Updated table widget"
+
+      hidden_columns {
+        column_name = "max(duration)"
+      }
     }
 
     widget_log_table {
@@ -1395,6 +1429,23 @@ func testAccCheckNewRelicOneDashboardConfig_PageFullChanged(pageName string, acc
 		column = 1
 		nrql_query {
 		  query      = "FROM Transaction SELECT average(duration) FACET appName TIMESERIES LIMIT 10"
+		}
+
+		chart_styles {
+		  gradient {
+			enabled = true
+		  }
+		}
+
+		chart_types {
+		  series_overrides {
+			series_name = "Web"
+			chart_type  = "line"
+		  }
+		}
+
+		colors {
+		  color_palette = "dynamic"
 		}
 	}
   }
@@ -1480,11 +1531,13 @@ resource "newrelic_one_dashboard" "tooltip_test" {
     name = "` + dashboardName + `_page"
 
     widget_line {
-      title = "Line widget with tooltip"
-      row = 1
-      column = 1
-      height = 3
-      width = 6
+      title             = "Line widget with tooltip"
+      row               = 1
+      column            = 1
+      height            = 3
+      width             = 6
+      y_axis_left_scale = "linear"
+      description       = "Line with tooltip and chart styles"
 
       nrql_query {
         account_id = ` + accountID + `
@@ -1494,14 +1547,28 @@ resource "newrelic_one_dashboard" "tooltip_test" {
       tooltip {
         mode = "all"
       }
+
+      chart_styles {
+        line_interpolation = "smooth"
+        gradient {
+          enabled = true
+        }
+        point_types {
+          point_type = "circle"
+        }
+      }
+
+      colors {
+        color_palette = "dynamic"
+      }
     }
 
     widget_area {
-      title = "Area widget with tooltip"
-      row = 1
+      title  = "Area widget with tooltip"
+      row    = 1
       column = 7
       height = 3
-      width = 6
+      width  = 6
 
       nrql_query {
         account_id = ` + accountID + `
@@ -1509,25 +1576,44 @@ resource "newrelic_one_dashboard" "tooltip_test" {
       }
 
       tooltip {
-	    mode = "all"
-	  }
+        mode = "all"
+      }
+
+      chart_styles {
+        gradient {
+          enabled = true
+        }
+        point_types {
+          point_type = "diamond"
+        }
+      }
     }
 
     widget_stacked_bar {
-      title = "Bar widget with tooltip"
-      row = 4
+      title  = "Bar widget with tooltip"
+      row    = 4
       column = 1
       height = 3
-      width = 12
+      width  = 12
 
       nrql_query {
         account_id = ` + accountID + `
-        query      = "FROM Transaction SELECT count(*) FACET name"
+        query      = "FROM Transaction SELECT count(*) FACET name TIMESERIES"
       }
 
       tooltip {
-	    mode = "all"
-	  }
+        mode = "all"
+      }
+
+      chart_styles {
+        gradient {
+          enabled = true
+        }
+      }
+
+      colors {
+        color_palette = "consistent"
+      }
     }
   }
 }`
@@ -1544,11 +1630,13 @@ resource "newrelic_one_dashboard" "tooltip_test" {
     name = "` + dashboardName + `_page"
 
     widget_line {
-      title = "Line widget with tooltip"
-      row = 1
-      column = 1
-      height = 3
-      width = 6
+      title             = "Line widget with tooltip"
+      row               = 1
+      column            = 1
+      height            = 3
+      width             = 6
+      y_axis_left_scale = "logarithmic"
+      description       = "Updated line with tooltip"
 
       nrql_query {
         account_id = ` + accountID + `
@@ -1558,14 +1646,31 @@ resource "newrelic_one_dashboard" "tooltip_test" {
       tooltip {
         mode = "single"
       }
+
+      chart_styles {
+        line_interpolation = "stepBefore"
+        gradient {
+          enabled = false
+        }
+        line_widths {
+          line_width = 2
+        }
+        point_types {
+          point_type = "square"
+        }
+      }
+
+      colors {
+        color_palette = "consistent"
+      }
     }
 
     widget_area {
-      title = "Area widget with tooltip"
-      row = 1
+      title  = "Area widget with tooltip"
+      row    = 1
       column = 7
       height = 3
-      width = 6
+      width  = 6
 
       nrql_query {
         account_id = ` + accountID + `
@@ -1575,22 +1680,39 @@ resource "newrelic_one_dashboard" "tooltip_test" {
       tooltip {
         mode = "single"
       }
+
+      chart_styles {
+        line_interpolation = "linear"
+        gradient {
+          enabled = false
+        }
+      }
     }
 
     widget_stacked_bar {
-      title = "Bar widget with tooltip"
-      row = 4
+      title  = "Bar widget with tooltip"
+      row    = 4
       column = 1
       height = 3
-      width = 12
+      width  = 12
 
       nrql_query {
         account_id = ` + accountID + `
-        query      = "FROM Transaction SELECT count(*) FACET name"
+        query      = "FROM Transaction SELECT count(*) FACET name TIMESERIES"
       }
 
       tooltip {
         mode = "single"
+      }
+
+      chart_styles {
+        gradient {
+          enabled = false
+        }
+      }
+
+      colors {
+        color_palette = "dynamic"
       }
     }
   }
@@ -1949,6 +2071,18 @@ EOT
           series_name = "Heap Memory Usage. Max"
         }
       }
+
+      chart_styles {
+        line_interpolation = "linear"
+        gradient {
+          enabled = true
+        }
+        point_types {
+          point_type = "circle"
+        }
+      }
+
+      description = "JVM heap utilization over time"
     }
 	  }
 	}`
