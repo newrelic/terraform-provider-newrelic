@@ -732,13 +732,16 @@ The following arguments are supported:
 
 The `chart_styles` block allows customization of chart appearance including line interpolation, gradient effects, line widths, and point types. Widget support varies by type:
 
-**Supported widgets:**
-* `widget_line` - Supports `line_interpolation`, `line_widths`, `point_types`
-* `widget_area` - Supports `line_interpolation`, `gradient`, `point_types`
-* `widget_billboard` - Supports `line_interpolation` only
-* `widget_pie` - Supports `gradient` only
-* `widget_histogram` - Supports `gradient` only
-* `widget_stacked_bar` - Supports `gradient` only
+**Supported widgets and attributes:**
+
+| Widget | `line_interpolation` | `gradient` | `line_widths` | `point_types` |
+|---|---|---|---|---|
+| `widget_line` | ✓ | ✓ | ✓ | ✓ |
+| `widget_area` | ✓ | ✓ | — | ✓ |
+| `widget_stacked_bar` | — | ✓ | — | — |
+| `widget_billboard` | ✓ | ✓ | — | — |
+| `widget_pie` | ✓ | ✓ | — | — |
+| `widget_histogram` | ✓ | ✓ | — | — |
 
 The following arguments are supported:
 
