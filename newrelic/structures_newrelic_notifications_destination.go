@@ -18,6 +18,13 @@ func listValidNotificationsScopeTypes() []string {
 	}
 }
 
+func listValidNotificationsOAuth2GrantTypes() []string {
+	return []string{
+		string(notifications.AiNotificationsOAuth2GrantTypeTypes.AUTHORIZATION_CODE),
+		string(notifications.AiNotificationsOAuth2GrantTypeTypes.CLIENT_CREDENTIALS),
+	}
+}
+
 // migrateStateNewRelicNotificationDestinationV0toV1 currently facilitates migrating:
 // remove is_user_authenticated argument
 func migrateStateNewRelicNotificationDestinationV0toV1(ctx context.Context, rawState map[string]interface{}, meta interface{}) (map[string]interface{}, error) {
@@ -42,6 +49,10 @@ func expandNotificationDestination(d *schema.ResourceData) (*notifications.AiNot
 
 	if attr, ok := d.GetOk("auth_custom_header"); ok {
 		destination.Auth = expandNotificationDestinationAuthCustomHeaders(attr.([]interface{}))
+	}
+
+	if attr, ok := d.GetOk("auth_oauth2"); ok {
+		destination.Auth = expandNotificationDestinationAuthOAuth2(attr.([]interface{}))
 	}
 
 	properties := d.Get("property")
@@ -82,6 +93,7 @@ func expandNotificationDestinationSecureURLUpdate(url []interface{}) *notificati
 func expandNotificationDestinationAuthBasic(authRaw []interface{}) *notifications.AiNotificationsCredentialsInput {
 	authInput := notifications.AiNotificationsCredentialsInput{}
 	authInput.Type = notifications.AiNotificationsAuthTypeTypes.BASIC
+	authInput.Basic = &notifications.AiNotificationsBasicAuthInput{}
 
 	for _, a := range authRaw {
 		aa := a.(map[string]interface{})
@@ -95,11 +107,36 @@ func expandNotificationDestinationAuthBasic(authRaw []interface{}) *notification
 func expandNotificationDestinationAuthToken(authRaw []interface{}) *notifications.AiNotificationsCredentialsInput {
 	authInput := notifications.AiNotificationsCredentialsInput{}
 	authInput.Type = notifications.AiNotificationsAuthTypeTypes.TOKEN
+	authInput.Token = &notifications.AiNotificationsTokenAuthInput{}
 
 	for _, a := range authRaw {
 		aa := a.(map[string]interface{})
 		authInput.Token.Token = notifications.SecureValue(aa["token"].(string))
 		authInput.Token.Prefix = aa["prefix"].(string)
+	}
+
+	return &authInput
+}
+
+func expandNotificationDestinationAuthOAuth2(authRaw []interface{}) *notifications.AiNotificationsCredentialsInput {
+	authInput := notifications.AiNotificationsCredentialsInput{}
+	authInput.Type = notifications.AiNotificationsAuthTypeTypes.OAUTH2
+	authInput.Oauth2 = &notifications.AiNotificationsOAuth2AuthInput{}
+
+	for _, a := range authRaw {
+		aa := a.(map[string]interface{})
+		authInput.Oauth2.GrantType = notifications.AiNotificationsOAuth2GrantType(aa["grant_type"].(string))
+		authInput.Oauth2.AccessTokenURL = aa["access_token_url"].(string)
+		authInput.Oauth2.AuthorizationURL = aa["authorization_url"].(string)
+		authInput.Oauth2.ClientId = aa["client_id"].(string)
+		authInput.Oauth2.ClientSecret = notifications.SecureValue(aa["client_secret"].(string))
+		authInput.Oauth2.Audience = aa["audience"].(string)
+		authInput.Oauth2.Scope = aa["scope"].(string)
+		authInput.Oauth2.Prefix = aa["prefix"].(string)
+		authInput.Oauth2.Token = notifications.SecureValue(aa["token"].(string))
+		authInput.Oauth2.RefreshToken = notifications.SecureValue(aa["refresh_token"].(string))
+		authInput.Oauth2.Refreshable = aa["refreshable"].(bool)
+		authInput.Oauth2.RefreshInterval = aa["refresh_interval"].(int)
 	}
 
 	return &authInput
@@ -151,6 +188,10 @@ func expandNotificationDestinationUpdate(d *schema.ResourceData) (*notifications
 
 	if attr, ok := d.GetOk("auth_custom_header"); ok {
 		destination.Auth = expandNotificationDestinationAuthCustomHeaders(attr.([]interface{}))
+	}
+
+	if attr, ok := d.GetOk("auth_oauth2"); ok {
+		destination.Auth = expandNotificationDestinationAuthOAuth2(attr.([]interface{}))
 	}
 
 	secureURL := d.Get("secure_url")
@@ -233,7 +274,10 @@ func flattenNotificationDestination(destination *notifications.AiNotificationsDe
 	case ai.AiNotificationsAuthType(notifications.AiNotificationsAuthTypeTypes.BASIC):
 		authAttr = "auth_basic"
 	case ai.AiNotificationsAuthType(notifications.AiNotificationsAuthTypeTypes.OAUTH2):
-		authAttr = "auth_oauth2"
+		// Slack destinations authenticate through a browser-based OAuth flow that is not managed via auth_oauth2.
+		if !isOAuth2SlackType(destination.Type) {
+			authAttr = "auth_oauth2"
+		}
 	case ai.AiNotificationsAuthType(notifications.AiNotificationsAuthTypeTypes.TOKEN):
 		authAttr = "auth_token"
 	case ai.AiNotificationsAuthType(notifications.AiNotificationsAuthTypeTypes.CUSTOM_HEADERS):
@@ -294,7 +338,21 @@ func flattenNotificationDestinationAuth(a ai.AiNotificationsAuth, d *schema.Reso
 		customHeaders := flattenNotificationDestinationCustomHeaders(a.CustomHeaders, d)
 		authConfig = customHeaders
 	case ai.AiNotificationsAuthType(notifications.AiNotificationsAuthTypeTypes.OAUTH2):
-		// This auth type is not supported
+		// Secrets, grant type and audience are not returned by the API, so they are kept from the config/state.
+		authConfig[0] = map[string]interface{}{
+			"access_token_url":  a.AccessTokenURL,
+			"authorization_url": a.AuthorizationURL,
+			"client_id":         a.ClientId,
+			"prefix":            a.Prefix,
+			"scope":             a.Scope,
+			"refreshable":       a.Refreshable,
+			"refresh_interval":  a.RefreshInterval,
+			"grant_type":        d.Get("auth_oauth2.0.grant_type"),
+			"audience":          d.Get("auth_oauth2.0.audience"),
+			"client_secret":     d.Get("auth_oauth2.0.client_secret"),
+			"token":             d.Get("auth_oauth2.0.token"),
+			"refresh_token":     d.Get("auth_oauth2.0.refresh_token"),
+		}
 	}
 
 	return authConfig
