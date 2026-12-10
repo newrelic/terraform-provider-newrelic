@@ -749,10 +749,10 @@ The following arguments are supported:
 * `gradient` - (Optional) A nested block that enables gradient effects on charts. Contains a single required attribute:
   * `enabled` - (Required) Boolean value to enable or disable gradient effect.
 * `line_widths` - (Optional) A nested block (supported on `widget_line`) that configures line width settings. Contains the following attributes:
-  * `line_width` - (Optional) The global line width for all series. Accepted values are `1`, `2`, `3`, `4`.
+  * `line_width` - (Optional) The global line width for all series. Accepted values are `0` (reset to default), `1`, `2`, `3`, `4`.
   * `series_overrides` - (Optional) A list of nested blocks for per-series line width overrides, each with:
     * `series_name` - (Required) The name of the series to override.
-    * `line_width` - (Required) The line width for this series. Accepted values are `1`, `2`, `3`, `4`.
+    * `line_width` - (Required) The line width for this series. Accepted values are `0` (reset to default), `1`, `2`, `3`, `4`.
 * `point_types` - (Optional) A nested block (supported on `widget_line` and `widget_area`) that configures point type settings. Contains the following attributes:
   * `point_type` - (Optional) The global point type for all series. Accepted values are `none`, `circle`, `square`, `diamond`.
   * `series_overrides` - (Optional) A list of nested blocks for per-series point type overrides, each with:

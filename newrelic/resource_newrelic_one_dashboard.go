@@ -499,9 +499,10 @@ func dashboardWidgetChartStylesLineWidthsSchema() *schema.Schema {
 		Elem: &schema.Resource{
 			Schema: map[string]*schema.Schema{
 				"line_width": {
-					Type:        schema.TypeInt,
-					Optional:    true,
-					Description: "Global line width for all series.",
+					Type:         schema.TypeInt,
+					Optional:     true,
+					Description:  "Global line width for all series. Accepted values are 1, 2, 3, 4.",
+					ValidateFunc: validation.IntBetween(0, 4),
 				},
 				"series_overrides": {
 					Type:     schema.TypeList,
@@ -514,9 +515,10 @@ func dashboardWidgetChartStylesLineWidthsSchema() *schema.Schema {
 								Description: "Series name to override.",
 							},
 							"line_width": {
-								Type:        schema.TypeInt,
-								Optional:    true,
-								Description: "Line width for this series.",
+								Type:         schema.TypeInt,
+								Optional:     true,
+								Description:  "Line width for this series. Accepted values are 1, 2, 3, 4.",
+								ValidateFunc: validation.IntBetween(0, 4),
 							},
 						},
 					},
@@ -540,7 +542,10 @@ func dashboardWidgetChartStylesPointTypesSchema() *schema.Schema {
 				"point_type": {
 					Type:        schema.TypeString,
 					Optional:    true,
-					Description: "Global point type for all series. Valid values: 'none', 'circle', 'square', 'diamond'.",
+					Description: "Global point type for all series. Accepted values are 'none', 'circle', 'square', 'diamond'.",
+					ValidateFunc: validation.StringInSlice([]string{
+						"none", "circle", "square", "diamond",
+					}, false),
 				},
 				"series_overrides": {
 					Type:     schema.TypeList,
@@ -555,7 +560,10 @@ func dashboardWidgetChartStylesPointTypesSchema() *schema.Schema {
 							"point_type": {
 								Type:        schema.TypeString,
 								Optional:    true,
-								Description: "Point type for this series.",
+								Description: "Point type for this series. Accepted values are 'none', 'circle', 'square', 'diamond'.",
+								ValidateFunc: validation.StringInSlice([]string{
+									"none", "circle", "square", "diamond",
+								}, false),
 							},
 						},
 					},
