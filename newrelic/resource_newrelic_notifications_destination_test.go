@@ -4,6 +4,7 @@ package newrelic
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"testing"
 
@@ -146,6 +147,212 @@ func TestNewRelicNotificationDestination_TokenAuth(t *testing.T) {
 					"auth_token.0.token",
 					"auth_basic.0.password",
 				},
+			},
+		},
+	})
+}
+
+func TestNewRelicNotificationDestination_NoAuth(t *testing.T) {
+	resourceName := "newrelic_notification_destination.foo"
+	rName := fmt.Sprintf("tf-notifications-test-%s", acctest.RandString(5))
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheckEnvVars(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccNewRelicNotificationDestinationDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testNewRelicNotificationDestinationConfig(testAccountID, rName, "", ""),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNotificationDestinationExists(resourceName),
+					resource.TestCheckResourceAttrSet(resourceName, "guid"),
+					resource.TestCheckResourceAttr(resourceName, "auth_basic.#", "0"),
+					resource.TestCheckResourceAttr(resourceName, "auth_token.#", "0"),
+					resource.TestCheckResourceAttr(resourceName, "auth_custom_header.#", "0"),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.#", "0"),
+				),
+			},
+			{
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func TestNewRelicNotificationDestination_OAuth2AuthorizationCodeAuth(t *testing.T) {
+	resourceName := "newrelic_notification_destination.foo"
+	rName := fmt.Sprintf("tf-notifications-test-%s", acctest.RandString(5))
+	authAttr := `auth_oauth2 {
+		grant_type        = "AUTHORIZATION_CODE"
+		authorization_url = "https://auth.example.com/oauth/authorize"
+		access_token_url  = "https://auth.example.com/oauth/token"
+		client_id         = "client-id"
+		client_secret     = "client-secret"
+		token             = "access-token"
+		scope             = "read:alerts"
+		prefix            = "Bearer"
+	}`
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheckEnvVars(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccNewRelicNotificationDestinationDestroy,
+		Steps: []resource.TestStep{
+			// Test: Create
+			{
+				Config: testNewRelicNotificationDestinationConfig(testAccountID, rName, authAttr, ""),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNotificationDestinationExists(resourceName),
+					resource.TestCheckResourceAttrSet(resourceName, "guid"),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.0.grant_type", "AUTHORIZATION_CODE"),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.0.client_id", "client-id"),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.0.access_token_url", "https://auth.example.com/oauth/token"),
+					resource.TestCheckResourceAttr(resourceName, "auth_basic.#", "0"),
+					resource.TestCheckResourceAttr(resourceName, "auth_token.#", "0"),
+					resource.TestCheckResourceAttr(resourceName, "auth_custom_header.#", "0"),
+				),
+			},
+			// Update
+			{
+				Config: testNewRelicNotificationDestinationConfig(testAccountID, fmt.Sprintf("%s-updated", rName), authAttr, ""),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNotificationDestinationExists(resourceName),
+					resource.TestCheckResourceAttrSet(resourceName, "guid"),
+				),
+			},
+			// Import
+			{
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"auth_oauth2.0.grant_type",
+					"auth_oauth2.0.audience",
+					"auth_oauth2.0.client_secret",
+					"auth_oauth2.0.token",
+					"auth_oauth2.0.refresh_token",
+				},
+			},
+		},
+	})
+}
+
+// The machine-to-machine (CLIENT_CREDENTIALS) grant makes New Relic call the token endpoint when the
+// destination is created, so a real endpoint that returns an access token is required.
+func TestNewRelicNotificationDestination_OAuth2ClientCredentialsAuth(t *testing.T) {
+	tokenURL := os.Getenv("NEW_RELIC_TEST_OAUTH2_TOKEN_URL")
+	if tokenURL == "" {
+		t.Skip("NEW_RELIC_TEST_OAUTH2_TOKEN_URL must be set to a reachable OAuth2 token endpoint")
+	}
+
+	resourceName := "newrelic_notification_destination.foo"
+	rName := fmt.Sprintf("tf-notifications-test-%s", acctest.RandString(5))
+	authAttr := fmt.Sprintf(`auth_oauth2 {
+		grant_type       = "CLIENT_CREDENTIALS"
+		access_token_url = "%s"
+		client_id        = "client-id"
+		client_secret    = "client-secret"
+		audience         = "https://api.example.com"
+		scope            = "read:alerts"
+		prefix           = "Bearer"
+	}`, tokenURL)
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheckEnvVars(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccNewRelicNotificationDestinationDestroy,
+		Steps: []resource.TestStep{
+			// Test: Create
+			{
+				Config: testNewRelicNotificationDestinationConfig(testAccountID, rName, authAttr, ""),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNotificationDestinationExists(resourceName),
+					resource.TestCheckResourceAttrSet(resourceName, "guid"),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.0.grant_type", "CLIENT_CREDENTIALS"),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.0.audience", "https://api.example.com"),
+					resource.TestCheckResourceAttr(resourceName, "auth_basic.#", "0"),
+					resource.TestCheckResourceAttr(resourceName, "auth_token.#", "0"),
+					resource.TestCheckResourceAttr(resourceName, "auth_custom_header.#", "0"),
+				),
+			},
+			// Update
+			{
+				Config: testNewRelicNotificationDestinationConfig(testAccountID, fmt.Sprintf("%s-updated", rName), authAttr, ""),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNotificationDestinationExists(resourceName),
+					resource.TestCheckResourceAttrSet(resourceName, "guid"),
+				),
+			},
+			// Import
+			{
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"auth_oauth2.0.grant_type",
+					"auth_oauth2.0.audience",
+					"auth_oauth2.0.client_secret",
+					"auth_oauth2.0.token",
+					"auth_oauth2.0.refresh_token",
+				},
+			},
+		},
+	})
+}
+
+// Moving a destination between auth types must leave only the new auth block in state.
+func TestNewRelicNotificationDestination_SwitchAuthTypes(t *testing.T) {
+	resourceName := "newrelic_notification_destination.foo"
+	rName := fmt.Sprintf("tf-notifications-test-%s", acctest.RandString(5))
+	basicAttr := `auth_basic {
+		user = "username"
+		password = "abc123"
+	}`
+	oauth2Attr := `auth_oauth2 {
+		grant_type        = "AUTHORIZATION_CODE"
+		authorization_url = "https://auth.example.com/oauth/authorize"
+		access_token_url  = "https://auth.example.com/oauth/token"
+		client_id         = "client-id"
+		client_secret     = "client-secret"
+		token             = "access-token"
+	}`
+	customHeaderAttr := `auth_custom_header {
+		key = "testKey1"
+		value = "testValue1"
+	}`
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheckEnvVars(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccNewRelicNotificationDestinationDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testNewRelicNotificationDestinationConfig(testAccountID, rName, basicAttr, ""),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNotificationDestinationExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "auth_basic.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.#", "0"),
+				),
+			},
+			{
+				Config: testNewRelicNotificationDestinationConfig(testAccountID, rName, oauth2Attr, ""),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNotificationDestinationExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "auth_basic.#", "0"),
+				),
+			},
+			{
+				Config: testNewRelicNotificationDestinationConfig(testAccountID, rName, customHeaderAttr, ""),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicNotificationDestinationExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "auth_custom_header.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "auth_oauth2.#", "0"),
+				),
 			},
 		},
 	})
