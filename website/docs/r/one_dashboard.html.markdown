@@ -9,7 +9,9 @@ description: |-
 # Resource: newrelic\_one\_dashboard
 
 -> **IMPORTANT!**
-Widgets must be ordered by row and column in your configuration. Out-of-order widgets cause spurious drift on subsequent `terraform plan` runs.
+Widgets must be ordered by row and column in your configuration. Out-of-order widgets cause spurious drift on subsequent `terraform plan` runs. See [Common Pitfalls](#common-pitfalls) for more gotchas.
+
+~> **Version-gated features:** `tooltip` requires v3.64.0+. `billboard_settings` requires v3.70.3+. `chart_styles` (gradient, line_interpolation) requires v3.81.0+. `description`, `link`, `y_axis_left_scale`, `hidden_columns`, `chart_types`, `chart_styles.line_widths`, `chart_styles.point_types`, `colors.color_palette`, `colors.group_color_mode`, and `widget_treemap` all require v3.103.0+.
 
 ## Example Usage
 
@@ -136,7 +138,7 @@ Scan this table to find which widget type you need and what it uniquely supports
 | `widget_table` | Sortable data table | `linked_entity_guids`, `filter_current_dashboard`, `hidden_columns`, `threshold` | — | — |
 | `widget_treemap` | Hierarchical rectangles | `colors` with `group_color_mode` | — | — |
 
--> **NOTE:** The `chart_styles` column shows which sub-blocks are actively sent to the API for each widget. `widget_line` is the only widget with full support (`line_interpolation` + `gradient` + `line_widths` + `point_types`). `widget_area` adds `point_types` but not `line_widths`. `widget_stacked_bar` only supports `gradient` (schema explicitly removes `line_interpolation`). `widget_billboard`, `widget_pie`, and `widget_histogram` support `line_interpolation` and `gradient` only.
+-> **NOTE:** `widget_line` has full `chart_styles` support. `widget_area` supports `line_interpolation`, `gradient`, and `point_types` but not `line_widths`. `widget_stacked_bar` supports `gradient` only (`line_interpolation` is removed from its schema). `widget_billboard`, `widget_pie`, and `widget_histogram` support `line_interpolation` and `gradient`. All other widgets ignore `chart_styles` even if set.
 
 ## Common Widget Attributes
 
@@ -157,7 +159,7 @@ Every widget type supports these attributes:
 | `legend_enabled` | No | bool | Display the chart legend. Defaults to `true`. |
 | `y_axis_left_min` | No | float | Minimum left Y axis value. |
 | `y_axis_left_max` | No | float | Maximum left Y axis value. |
-| `refresh_rate` | No | string | Refresh interval. Valid values: `"auto"`, `"0"`, `"5000"`, `"30000"`, `"60000"`, `"300000"`, `"1800000"`, `"3600000"`, `"10800000"`, `"43200000"`, `"86400000"` (milliseconds). |
+| `refresh_rate` | No | string | Per-widget refresh interval (overrides the dashboard-level auto-refresh for this widget only). Use `"auto"` to auto-select, or a numeric string in milliseconds: `"5000"` (5s), `"30000"` (30s), `"60000"` (1m), `"300000"` (5m), `"1800000"` (30m), `"3600000"` (1h), `"10800000"` (3h), `"43200000"` (12h), `"86400000"` (24h). Use `"0"` to disable auto-refresh for this widget. |
 | `initial_sorting` | No | block | Default sort column and direction. See [`initial_sorting`](#nested-initial_sorting-blocks). Most meaningful for `widget_table`. |
 | `data_format` | No | block | Per-column data formatting. See [`data_format`](#nested-data_format-blocks). Most commonly used with `widget_table` and `widget_billboard`. |
 | `null_values` | No | block | Null data point handling. See [`null_values`](#nested-null_values-blocks). |
@@ -213,7 +215,7 @@ Displays faceted data as a bar chart. Supports drill-down via `linked_entity_gui
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
-| `linked_entity_guids` | No | List of dashboard GUIDs to link for drill-down navigation. |
+| `linked_entity_guids` | No | List of dashboard GUIDs to link for drill-down navigation. Computed when `filter_current_dashboard = true`. |
 | `filter_current_dashboard` | No | When `true`, clicking a bar filters the current dashboard. Cannot be combined with `linked_entity_guids` pointing to a different dashboard. |
 
 ```hcl
@@ -353,7 +355,9 @@ Displays data density as a color-coded grid. Useful for distribution patterns ac
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
 | `linked_entity_guids` | No | List of dashboard GUIDs for drill-down navigation. |
-| `filter_current_dashboard` | No | When `true`, clicking a cell filters the current dashboard. |
+| `filter_current_dashboard` | No | When `true`, clicking a cell links to the current dashboard. See note below. |
+
+-> **NOTE:** `filter_current_dashboard` is accepted by the schema for `widget_heatmap` but the automatic page-GUID linking is only processed for `widget_bar`, `widget_pie`, and `widget_table`. Use `linked_entity_guids` explicitly for heatmap drill-down.
 
 ```hcl
 widget_heatmap {
@@ -649,8 +653,8 @@ Displays tabular data with sorting, filtering, thresholds, and column formatting
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
-| `linked_entity_guids` | No | List of dashboard GUIDs for drill-down navigation. |
-| `filter_current_dashboard` | No | When `true`, clicking a row filters the current dashboard. |
+| `linked_entity_guids` | No | List of dashboard GUIDs for drill-down navigation. Computed automatically when `filter_current_dashboard = true`. |
+| `filter_current_dashboard` | No | When `true`, clicking a row filters the current dashboard. Automatically populates `linked_entity_guids` with the current page GUID. |
 | `hidden_columns` | No | Columns to hide from view. See [`hidden_columns`](#nested-hidden_columns-blocks). |
 | `threshold` | No | Per-column value thresholds for cell-level color coding. See [`threshold` (table)](#nested-threshold-blocks-table-widget). |
 | `initial_sorting` | No | Default sort column and direction. See [`initial_sorting`](#nested-initial_sorting-blocks). |
@@ -968,8 +972,8 @@ Customizes chart colors globally, by palette, or per series.
 | Argument | Required | Description |
 |----------|----------|-------------|
 | `color` | No | Global base color. Accepted formats: RGB, HEX, or HSL. |
-| `color_palette` | No | Built-in color palette. Valid values: `consistent`, `dynamic`, `sequentialBlue`. |
-| `group_color_mode` | No | Treemap color grouping mode. Valid values: `categorical`, `sequential`. **Only valid on `widget_treemap`.** |
+| `color_palette` | No | Built-in color palette. Valid values: `consistent` (same color for the same series name across charts), `dynamic` (auto-assigns distinct colors per series), `sequentialBlue` (gradient of blue shades, useful for single-series charts). |
+| `group_color_mode` | No | Treemap color grouping mode. Valid values: `categorical` (each group gets a distinct color), `sequential` (gradient based on value magnitude). **Only valid on `widget_treemap`.** |
 | `series_overrides` | No | Per-series color overrides. Each block has `color` and `series_name`. |
 
 ```hcl
@@ -1018,7 +1022,7 @@ Customizes chart line and point appearance. Only specific widget types actively 
 | `widget_pie` | ✓ | ✓ | — | — |
 | `widget_histogram` | ✓ | ✓ | — | — |
 
--> **NOTE:** `widget_stacked_bar` does not support `line_interpolation` (removed from schema). `widget_billboard`, `widget_pie`, and `widget_histogram` support `line_interpolation` and `gradient` only. `line_widths` and `point_types` are only available on `widget_line` and `widget_area` respectively.
+-> **NOTE:** See the [Widget Quick-Reference Catalog](#widget-quick-reference-catalog) for a per-widget breakdown. `line_widths` is only available on `widget_line`. `point_types` is available on `widget_line` and `widget_area`. `widget_stacked_bar` does not support `line_interpolation`.
 
 **`line_interpolation`** — how data points are connected:
 
@@ -1050,52 +1054,35 @@ Customizes chart line and point appearance. Only specific widget types actively 
 | `series_overrides` | No | Per-series overrides. Each block has `series_name` (required) and `point_type` (required, same valid values). |
 
 ```hcl
-# Line widget — full chart_styles
-widget_line {
-  title  = "CPU and Memory"
-  row    = 1
-  column = 1
-
-  nrql_query {
-    account_id = YOUR_ACCOUNT_ID
-    query      = "FROM SystemSample SELECT average(cpuPercent) AS 'CPU %', average(memoryUsedPercent) AS 'Memory %' TIMESERIES SINCE 1 hour ago"
-  }
-
-  chart_styles {
-    line_interpolation = "smooth"
-    gradient           { enabled = false }
-    line_widths {
-      line_width = 2
-      series_overrides {
-        series_name = "CPU %"
-        line_width  = 3
-      }
+# Full chart_styles on widget_line (all four sub-blocks)
+chart_styles {
+  line_interpolation = "smooth"
+  gradient           { enabled = false }
+  line_widths {
+    line_width = 2
+    series_overrides {
+      series_name = "CPU %"
+      line_width  = 3
     }
-    point_types {
-      point_type = "none"
-      series_overrides {
-        series_name = "Memory %"
-        point_type  = "diamond"
-      }
+  }
+  point_types {
+    point_type = "none"
+    series_overrides {
+      series_name = "Memory %"
+      point_type  = "diamond"
     }
   }
 }
 
-# Area widget — gradient + step interpolation
-widget_area {
-  title  = "Request Volume"
-  row    = 1
-  column = 7
+# Minimal chart_styles — gradient only (works on all 6 supporting widgets)
+chart_styles {
+  gradient { enabled = true }
+}
 
-  nrql_query {
-    account_id = YOUR_ACCOUNT_ID
-    query      = "FROM Transaction SELECT count(*) TIMESERIES SINCE 1 hour ago"
-  }
-
-  chart_styles {
-    line_interpolation = "stepAfter"
-    gradient           { enabled = true }
-  }
+# Step interpolation with gradient fill on widget_area
+chart_styles {
+  line_interpolation = "stepAfter"
+  gradient           { enabled = true }
 }
 ```
 
@@ -1215,6 +1202,20 @@ y_axis_right {
   y_axis_right_scale  = "linear"
 }
 ```
+
+## Common Pitfalls
+
+**Widget ordering causes drift.** Terraform compares widgets by their position in the state list, not by their `row`/`column` values. If your HCL lists widgets in a different order than New Relic returns them, `terraform plan` will show constant spurious changes. Always sort your widget blocks by `row` ascending, then `column` ascending.
+
+**`critical` and `warning` are strings, not numbers.** The `widget_billboard` schema uses `TypeString` for these fields. Use `critical = "100"`, not `critical = 100`. Terraform will return a type error with an integer.
+
+**`account_id` vs `account_ids`.** Widget `nrql_query` blocks use `account_id` (singular string). Variable `nrql_query` blocks use `account_ids` (plural list of ints). Mixing them up gives a schema error. See [Schema Differences](#important-nrql_query-blocks-schema-differences).
+
+**`threshold.from` and `threshold.to` are strings.** Both line widget and table widget threshold blocks use `TypeString` for `from` and `to`. Use `from = "1.0"`, not `from = 1.0`.
+
+**`filter_current_dashboard` on heatmap does not auto-link.** The schema accepts `filter_current_dashboard` on `widget_heatmap`, but the provider only auto-populates `linked_entity_guids` for `widget_bar`, `widget_pie`, and `widget_table`. For heatmap drill-down, set `linked_entity_guids` explicitly.
+
+**Multiple `nrql_query` blocks create multiple series.** Each `nrql_query` block in a widget contributes an independent series to the chart. The query must use a consistent `TIMESERIES` clause for time-series charts. The NRQL `AS` alias becomes the series name in `chart_types`, `line_widths`, `point_types`, `units`, and `colors.series_overrides`.
 
 ## Important: `nrql_query` Blocks: Schema Differences
 
