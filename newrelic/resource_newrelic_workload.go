@@ -246,6 +246,36 @@ func resourceNewRelicWorkload() *schema.Resource {
 				Computed:    true,
 				Description: "The URL of the workload.",
 			},
+			"resources": {
+				Type:        schema.TypeSet,
+				Optional:    true,
+				Description: "A list of resources associated to the workload.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"id": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: "The unique identifier of the resource",
+						},
+						"type": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "The type of a resource represents the kind of information it holds",
+						},
+						"text": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "The text contains information about the resource.",
+						},
+						"link": {
+							Type:             schema.TypeString,
+							Required:         true,
+							Description:      "The link that the resource points to",
+							ValidateDiagFunc: validateWorkloadResourceLink,
+						},
+					},
+				},
+			},
 		},
 	}
 }

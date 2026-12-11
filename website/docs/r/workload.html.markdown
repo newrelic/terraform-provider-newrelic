@@ -129,6 +129,35 @@ resource "newrelic_workload" "foo" {
 }
 ```
 
+Include resources
+
+-> Each `resources` entry requires a valid `link`, and an optional `type` that decides whether it is shown as a link or a contact. See [Nested resources blocks](#nested-resources-blocks) below for the supported types and what a valid `link` looks like.
+
+```hcl
+resource "newrelic_workload" "foo" {
+  name       = "Example workload"
+  account_id = 12345678
+
+  entity_guids = ["MjUyMDUyOHxBUE18QVBQTElDQVRJT058MjE1MDM3Nzk1"]
+
+  scope_account_ids = [12345678]
+
+  # Shown under "Links"
+  resources {
+    type = "CONFLUENCE"
+    text = "Incident runbook"
+    link = "https://example.atlassian.net/wiki/spaces/OPS/pages/123"
+  }
+
+  # Shown under "Contacts"
+  resources {
+    type = "EMAIL"
+    text = "Contact the owning team"
+    link = "team@example.com"
+  }
+}
+```
+
 **Intelligent Workload**
 
 -> An intelligent workload uses `dynamic_flows` to anchor the workload to a transaction entry point. New Relic automatically discovers and refreshes the related entities using Transaction 360 distributed tracing data — no manual entity selection required. If it is set alongside `entity_guids` or `entity_search_query`, `dynamic_flows` takes precedence and an intelligent workload is created. The `status_config_alert_policy` block derives workload health from the alert state of its entities and requires `dynamic_flows` to be set; `status_config_automatic` and `status_config_static` remain available. [See our docs](https://docs.newrelic.com/docs/new-relic-solutions/new-relic-one/workloads/create-intelligent-workload/)
@@ -214,6 +243,65 @@ The following arguments are supported:
   * `status_config_automatic` - (Optional) An input object used to represent an automatic status configuration. See [Nested status_config_automatic blocks](#nested-status_config_automatic-blocks) below for details.
   * `status_config_static` - (Optional) A list of static status configurations. You can only configure one static status for a workload. See [Nested status_config_static blocks](#nested-status_config_static-blocks) below for details.
   * `status_config_alert_policy` - (Optional) An alert policy status configuration for intelligent workloads. Requires `dynamic_flows` to be set. See [Nested status_config_alert_policy blocks](#nested-status_config_alert_policy-blocks) below for details.
+  * `resources` - (Optional) A set of links (for example runbooks and repositories) and contacts (for example an email address or a Slack channel) associated with the workload. See [Nested resources blocks](#nested-resources-blocks) below for details.
+
+### Nested `resources` blocks
+
+All nested `resources` blocks support the following arguments:
+
+  * `link` - (Required) The link the resource points to. Must be an absolute URL with a scheme or a valid email address. See [Valid links](#valid-links) below.
+  * `text` - (Optional) A display name for the resource.
+  * `type` - (Optional) The type of the resource. It decides whether the resource is shown as a link or a contact on the workload. See [Supported types](#supported-types) below. If omitted, the resource is shown as a link.
+
+#### Supported types
+
+Types are case-sensitive. Use one of the values below: any other value is accepted by the API but is shown as a generic link in the New Relic UI.
+
+**Contact types** (shown under *Contacts*)
+
+| Type | Description |
+|------|-------------|
+| `CONTACT` | Accepts a URL or an email address |
+| `EMAIL` | Email address |
+| `SLACK` | Slack |
+| `MICROSOFT_TEAMS` | Microsoft Teams |
+| `GOOGLE_CHAT` | Google Chat |
+| `PAGER_DUTY` | PagerDuty |
+| `ZENDESK` | Zendesk |
+| `ROCKET_CHAT` | Rocket.Chat |
+| `SKYPE` | Skype |
+| `FACEBOOK_WORKPLACE` | Facebook Workplace |
+| `HIPCHAT` | Atlassian HipChat |
+
+**Link types** (shown under *Links*)
+
+| Type | Description |
+|------|-------------|
+| `LINK` | Any link. |
+| `JIRA` | Atlassian Jira |
+| `CONFLUENCE` | Atlassian Confluence |
+| `GITHUB` | GitHub |
+| `GITLAB` | GitLab |
+| `AWS` | Amazon Web Services |
+| `GCP` | Google Cloud Platform |
+| `AZURE` | Microsoft Azure |
+| `GOOGLE_DRIVE` | Google Drive |
+| `SHAREPOINT` | Microsoft SharePoint |
+| `SERVICE_NOW` | ServiceNow |
+| `OpsGenie` | OpsGenie |
+| `VICTOR_OPS` | VictorOps |
+| `BASECAMP` | Basecamp |
+| `BLAMELESS` | Blameless |
+
+
+-> Every type other than `EMAIL` and `CONTACT` expects a URL as its `link`. To show an email address under *Contacts*, set `type = "EMAIL"`; without it, the email is listed under *Links*.
+
+#### Valid links
+
+The `link` value is validated at plan time for every type, so an unsupported value fails before anything is created or updated. A value that is only known at apply time, such as one built from another resource's attribute, is not checked.
+
+  * **Valid URLs** start with a scheme, for example `https://example.com/runbook` or `http://example.com:8080/path?a=b`.
+  * **Valid email addresses** are plain addresses, for example `team@example.com`.
 
 ### Nested `dynamic_flows` blocks
 
@@ -285,7 +373,6 @@ The following attributes are exported:
   * `workload_id` - The unique entity identifier of the workload.
   * `permalink` - The URL of the workload.
   * `composite_entity_search_query` - The composite query used to compose a dynamic workload.
-
 ## Import
 
 New Relic workloads can be imported using a concatenated string of the format

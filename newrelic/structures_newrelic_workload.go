@@ -1,8 +1,14 @@
 package newrelic
 
 import (
+	"fmt"
+	"net/mail"
+	"net/url"
 	"regexp"
+	"strings"
 
+	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/newrelic/newrelic-client-go/v2/pkg/common"
 	"github.com/newrelic/newrelic-client-go/v2/pkg/workloads"
@@ -46,6 +52,9 @@ func expandWorkloadCreateInput(d *schema.ResourceData) workloads.WorkloadCreateI
 		createInput.StatusConfig.AlertPolicy = expandWorkloadAlertPolicyInput(e.(*schema.Set).List())
 	}
 
+	if e, ok := d.GetOk("resources"); ok {
+		createInput.Resources = expandWorkloadResourceInputs(e.(*schema.Set).List())
+	}
 	return createInput
 }
 
@@ -86,6 +95,10 @@ func expandWorkloadUpdateInput(d *schema.ResourceData) workloads.WorkloadUpdateI
 
 	if e, ok := d.GetOk("status_config_alert_policy"); ok {
 		updateInput.StatusConfig.AlertPolicy = expandWorkloadUpdateAlertPolicyInput(e.(*schema.Set).List())
+	}
+
+	if e, ok := d.GetOk("resources"); ok {
+		updateInput.Resources = expandWorkloadUpdateResourceInputs(e.(*schema.Set).List())
 	}
 
 	return updateInput
@@ -432,6 +445,10 @@ func flattenWorkload(workload *workloads.WorkloadCollection, d *schema.ResourceD
 		}
 	}
 
+	if err := d.Set("resources", flattenWorkloadResources(workload.Resources)); err != nil {
+		return err
+	}
+
 	return nil
 }
 
@@ -575,4 +592,103 @@ func flattenWorkloadAlertPolicy(in workloads.WorkloadAlertPolicyStatus) []interf
 	m := make(map[string]interface{})
 	m["enabled"] = in.Enabled
 	return []interface{}{m}
+}
+
+// expandWorkloadResourceInputs converts Terraform schema set to WorkloadResourceInput slice for create.
+func expandWorkloadResourceInputs(cfg []interface{}) []workloads.WorkloadResourceInput {
+	if len(cfg) == 0 {
+		return []workloads.WorkloadResourceInput{}
+	}
+
+	out := make([]workloads.WorkloadResourceInput, len(cfg))
+	for i, raw := range cfg {
+		m := raw.(map[string]interface{})
+		out[i] = workloads.WorkloadResourceInput{
+			Link: m["link"].(string),
+			Text: m["text"].(string),
+			Type: m["type"].(string),
+		}
+	}
+	return out
+}
+
+func isValidLink(link string) bool {
+	u, err := url.Parse(strings.TrimSpace(link))
+	if err != nil || u.Scheme == "" {
+		return false
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "javascript", "data", "vbscript":
+		return false
+	case "http", "https":
+		return u.Hostname() != ""
+	}
+	return true
+}
+
+func isValidEmail(email string) bool {
+	if email == "" || email != strings.TrimSpace(email) {
+		return false
+	}
+
+	addr, err := mail.ParseAddress(email)
+	if err != nil {
+		return false
+	}
+	return addr.Address == email
+}
+
+func validateWorkloadResourceLink(v interface{}, path cty.Path) diag.Diagnostics {
+	link := v.(string)
+
+	if strings.TrimSpace(link) == "" {
+		return diag.Diagnostics{{
+			Severity:      diag.Error,
+			Summary:       "resources.link must not be empty",
+			AttributePath: path,
+		}}
+	}
+
+	if isValidLink(link) || isValidEmail(link) {
+		return nil
+	}
+
+	return diag.Diagnostics{{
+		Severity:      diag.Error,
+		Summary:       fmt.Sprintf("Invalid link %q", link),
+		Detail:        fmt.Sprintf("The New Relic UI will not display %q. Use an absolute URL with a scheme (e.g. https://) or a valid email address.", link),
+		AttributePath: path,
+	}}
+}
+
+// expandWorkloadUpdateResourceInputs converts Terraform schema set to WorkloadUpdateResourceInput slice for update.
+func expandWorkloadUpdateResourceInputs(cfg []interface{}) []workloads.WorkloadUpdateResourceInput {
+	if len(cfg) == 0 {
+		return []workloads.WorkloadUpdateResourceInput{}
+	}
+
+	out := make([]workloads.WorkloadUpdateResourceInput, len(cfg))
+	for i, raw := range cfg {
+		m := raw.(map[string]interface{})
+		out[i] = workloads.WorkloadUpdateResourceInput{
+			Link: m["link"].(string),
+			Text: m["text"].(string),
+			Type: m["type"].(string),
+		}
+	}
+	return out
+}
+
+// flattenWorkloadResources converts a WorkloadResource slice to Terraform schema list.
+func flattenWorkloadResources(in []workloads.WorkloadResource) []interface{} {
+	out := make([]interface{}, len(in))
+	for i, e := range in {
+		m := make(map[string]interface{})
+		m["id"] = e.ID
+		m["link"] = e.Link
+		m["text"] = e.Text
+		m["type"] = e.Type
+		out[i] = m
+	}
+	return out
 }

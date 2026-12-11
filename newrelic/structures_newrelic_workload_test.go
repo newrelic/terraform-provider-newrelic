@@ -4,6 +4,11 @@ package newrelic
 
 import (
 	"testing"
+
+	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
+	"github.com/newrelic/newrelic-client-go/v2/pkg/workloads"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFormatEntitySearchQueryTags(t *testing.T) {
@@ -140,6 +145,137 @@ func TestFormatEntitySearchQueryTags(t *testing.T) {
 			if result != tt.expected {
 				t.Errorf("formatEntitySearchQueryTags() = %v, want %v", result, tt.expected)
 			}
+		})
+	}
+}
+
+func TestExpandWorkloadResourceInputs(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    []interface{}
+		expected []workloads.WorkloadResourceInput
+	}{
+		{
+			name:     "No resources",
+			input:    []interface{}{},
+			expected: []workloads.WorkloadResourceInput{},
+		},
+		{
+			name: "All fields set",
+			input: []interface{}{
+				map[string]interface{}{"id": 0, "link": "https://example.com/runbook", "text": "Runbook", "type": "CONFLUENCE"},
+			},
+			expected: []workloads.WorkloadResourceInput{
+				{Link: "https://example.com/runbook", Text: "Runbook", Type: "CONFLUENCE"},
+			},
+		},
+		{
+			name: "Only link set, optional text and type are empty",
+			input: []interface{}{
+				map[string]interface{}{"id": 0, "link": "https://example.com/other", "text": "", "type": ""},
+			},
+			expected: []workloads.WorkloadResourceInput{
+				{Link: "https://example.com/other"},
+			},
+		},
+		{
+			name: "Server assigned id is not sent",
+			input: []interface{}{
+				map[string]interface{}{"id": 42, "link": "https://example.com/a", "text": "A", "type": "JIRA"},
+			},
+			expected: []workloads.WorkloadResourceInput{
+				{Link: "https://example.com/a", Text: "A", Type: "JIRA"},
+			},
+		},
+		{
+			name: "Multiple resources",
+			input: []interface{}{
+				map[string]interface{}{"id": 0, "link": "https://example.com/1", "text": "One", "type": "GITHUB"},
+				map[string]interface{}{"id": 0, "link": "https://example.com/2", "text": "", "type": ""},
+			},
+			expected: []workloads.WorkloadResourceInput{
+				{Link: "https://example.com/1", Text: "One", Type: "GITHUB"},
+				{Link: "https://example.com/2"},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.expected, expandWorkloadResourceInputs(tt.input))
+		})
+	}
+}
+
+func TestFlattenWorkloadResources(t *testing.T) {
+	t.Run("Nil input returns an empty, non-nil slice", func(t *testing.T) {
+		got := flattenWorkloadResources(nil)
+		require.NotNil(t, got)
+		require.Len(t, got, 0)
+	})
+
+	t.Run("Empty input returns an empty slice", func(t *testing.T) {
+		got := flattenWorkloadResources([]workloads.WorkloadResource{})
+		require.NotNil(t, got)
+		require.Len(t, got, 0)
+	})
+
+	t.Run("Maps every field using the schema key names", func(t *testing.T) {
+		in := []workloads.WorkloadResource{
+			{ID: 1, Link: "https://example.com/runbook", Text: "Runbook", Type: "CONFLUENCE"},
+			{ID: 2, Link: "https://example.com/other"},
+		}
+
+		expected := []interface{}{
+			map[string]interface{}{"id": 1, "link": "https://example.com/runbook", "text": "Runbook", "type": "CONFLUENCE"},
+			map[string]interface{}{"id": 2, "link": "https://example.com/other", "text": "", "type": ""},
+		}
+
+		require.Equal(t, expected, flattenWorkloadResources(in))
+	})
+}
+
+func TestValidateWorkloadResourceLink(t *testing.T) {
+	tests := []struct {
+		name        string
+		link        string
+		wantSummary string
+	}{
+		{name: "https URL", link: "https://example.com/runbook"},
+		{name: "http URL with port and query", link: "http://example.com:8080/path?a=b"},
+		{name: "uppercase scheme", link: "HTTPS://EXAMPLE.COM"},
+		{name: "surrounding whitespace is trimmed for URLs", link: "  https://example.com  "},
+		{name: "non-http scheme", link: "ftp://example.com/file"},
+		{name: "mailto link", link: "mailto:team@example.com"},
+		{name: "bare email address", link: "team@example.com"},
+		{name: "empty string", link: "", wantSummary: "resources.link must not be empty"},
+		{name: "whitespace only", link: "   ", wantSummary: "resources.link must not be empty"},
+		{name: "no scheme", link: "example.com/runbook", wantSummary: `Invalid link "example.com/runbook"`},
+		{name: "scheme-relative URL", link: "//example.com", wantSummary: `Invalid link "//example.com"`},
+		{name: "http without host", link: "https://", wantSummary: `Invalid link "https://"`},
+		{name: "javascript scheme", link: "javascript:alert(1)", wantSummary: `Invalid link "javascript:alert(1)"`},
+		{name: "javascript scheme, mixed case", link: "JavaScript:alert(1)", wantSummary: `Invalid link "JavaScript:alert(1)"`},
+		{name: "data scheme", link: "data:text/html,<h1>hi</h1>", wantSummary: `Invalid link "data:text/html,<h1>hi</h1>"`},
+		{name: "vbscript scheme", link: "vbscript:msgbox(1)", wantSummary: `Invalid link "vbscript:msgbox(1)"`},
+		{name: "email with surrounding whitespace", link: " team@example.com ", wantSummary: `Invalid link " team@example.com "`},
+		{name: "email with display name", link: "Team <team@example.com>", wantSummary: `Invalid link "Team <team@example.com>"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := cty.GetAttrPath("resources")
+
+			diags := validateWorkloadResourceLink(tt.link, path)
+
+			if tt.wantSummary == "" {
+				require.Empty(t, diags)
+				return
+			}
+
+			require.Len(t, diags, 1)
+			require.Equal(t, diag.Error, diags[0].Severity)
+			require.Equal(t, tt.wantSummary, diags[0].Summary)
+			require.Equal(t, path, diags[0].AttributePath)
 		})
 	}
 }
