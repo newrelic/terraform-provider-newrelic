@@ -9,9 +9,9 @@ description: |-
 # Resource: newrelic\_one\_dashboard
 
 -> **IMPORTANT!**
-Widgets should be sorted by row and column order in your configuration. If this order is not maintained, Terraform may detect spurious drift and show unexpected plan changes on subsequent runs.
+Widgets must be ordered by row and column in your configuration. Out-of-order widgets cause spurious drift on subsequent `terraform plan` runs.
 
-## Quick-Start Example
+## Example Usage
 
 ```hcl
 resource "newrelic_one_dashboard" "example" {
@@ -37,15 +37,12 @@ resource "newrelic_one_dashboard" "example" {
       warning  = 80
 
       chart_styles {
-        line_interpolation = "smooth"
-        gradient {
-          enabled = true
-        }
+        gradient { enabled = true }
       }
     }
 
     widget_line {
-      title  = "Transaction Duration Over Time"
+      title  = "Transaction Duration"
       row    = 1
       column = 5
       width  = 8
@@ -56,42 +53,32 @@ resource "newrelic_one_dashboard" "example" {
         query      = "FROM Transaction SELECT average(duration) FACET appName TIMESERIES SINCE 1 hour ago"
       }
 
-      y_axis_left_zero  = true
       y_axis_left_scale = "linear"
       legend_enabled    = true
 
       chart_styles {
         line_interpolation = "smooth"
-        gradient {
-          enabled = true
-        }
-        line_widths {
-          line_width = 2
-        }
-        point_types {
-          point_type = "circle"
-        }
+        line_widths        { line_width = 2 }
+        point_types        { point_type = "circle" }
       }
 
-      tooltip {
-        mode = "single"
-      }
+      tooltip { mode = "single" }
     }
   }
 }
 ```
 
-See additional [examples](#additional-examples).
+See [Additional Examples](#additional-examples) for multi-page dashboards and cross-account queries.
 
 ## Argument Reference
 
 | Argument | Required | Description |
 |----------|----------|-------------|
 | `name` | Yes | The title of the dashboard. |
-| `page` | Yes | One or more nested page blocks. See [Nested `page` blocks](#nested-page-blocks). |
+| `page` | Yes | One or more page blocks. See [Nested `page` blocks](#nested-page-blocks). |
 | `account_id` | No | New Relic account to create the dashboard in. Defaults to the provider's configured account. |
 | `description` | No | Brief text describing the dashboard. |
-| `permissions` | No | Visibility of the dashboard. Valid values: `private`, `public_read_only`, `public_read_write`. Defaults to `public_read_only`. |
+| `permissions` | No | Visibility. Valid values: `private`, `public_read_only`, `public_read_write`. Defaults to `public_read_only`. |
 | `variable` | No | Dashboard-level variables. See [Nested `variable` blocks](#nested-variable-blocks). |
 
 ## Attribute Reference
@@ -103,16 +90,16 @@ See additional [examples](#additional-examples).
 
 ## Nested `page` blocks
 
-A dashboard contains one or more pages. Each page holds widgets.
+A dashboard contains one or more pages, each holding widgets.
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `name` | Yes | Name of the page. If there is only one page, this becomes the dashboard name. |
-| `description` | No | Brief text describing the page. |
+| `name` | Yes | Page name. If only one page exists, this also becomes the dashboard name. |
+| `description` | No | Brief description of the page. |
 | `widget_area` | No | Area chart widget. |
 | `widget_bar` | No | Bar chart widget. |
 | `widget_billboard` | No | Billboard (single-value) widget. |
-| `widget_bullet` | No | Bullet chart widget. |
+| `widget_bullet` | No | Bullet gauge widget. |
 | `widget_funnel` | No | Funnel chart widget. |
 | `widget_heatmap` | No | Heatmap widget. |
 | `widget_histogram` | No | Histogram widget. |
@@ -125,50 +112,68 @@ A dashboard contains one or more pages. Each page holds widgets.
 | `widget_table` | No | Table widget. |
 | `widget_treemap` | No | Treemap widget. |
 
-**Exported attribute:**
-- `guid` — The unique entity identifier of the dashboard page.
+**Exported attribute:** `guid` — unique entity identifier of the page.
+
+## Widget Quick-Reference Catalog
+
+Scan this table to find which widget type you need and what it uniquely supports:
+
+| Widget | Description | Unique attributes | `chart_styles` support | `tooltip` |
+|--------|-------------|-------------------|------------------------|-----------|
+| `widget_area` | Filled area time-series | `chart_types` | `line_interpolation` ✓ `gradient` ✓ `point_types` ✓ | ✓ |
+| `widget_bar` | Horizontal/vertical bar | `linked_entity_guids`, `filter_current_dashboard` | — | — |
+| `widget_billboard` | Single metric value | `critical`, `warning`, `billboard_settings`, `data_format` | `line_interpolation` ✓ `gradient` ✓ | — |
+| `widget_bullet` | Bullet gauge vs. target | `limit` (**required**) | — | — |
+| `widget_funnel` | Conversion funnel steps | — | — | — |
+| `widget_heatmap` | 2D density grid | `linked_entity_guids`, `filter_current_dashboard` | — | — |
+| `widget_histogram` | Frequency distribution | — | `line_interpolation` ✓ `gradient` ✓ | — |
+| `widget_json` | Raw query JSON | — | — | — |
+| `widget_line` | Line time-series | `y_axis_left_zero`, `y_axis_left_scale`, `y_axis_right`, `threshold`, `is_label_visible`, `chart_types` | Full (all 4) | ✓ |
+| `widget_log_table` | Structured log table | — | — | — |
+| `widget_markdown` | Static Markdown text | `text` (**required**, no NRQL) | — | — |
+| `widget_pie` | Pie/donut chart | `linked_entity_guids`, `filter_current_dashboard` | `line_interpolation` ✓ `gradient` ✓ | — |
+| `widget_stacked_bar` | Stacked time-series bars | `chart_types` | `gradient` ✓ | ✓ |
+| `widget_table` | Sortable data table | `linked_entity_guids`, `filter_current_dashboard`, `hidden_columns`, `initial_sorting`, `threshold`, `data_format` | — | — |
+| `widget_treemap` | Hierarchical rectangles | `colors` with `group_color_mode` | — | — |
 
 ## Common Widget Attributes
 
-All widget types share the following attributes:
+Every widget type supports these attributes:
 
 | Attribute | Required | Type | Description |
 |-----------|----------|------|-------------|
-| `title` | Yes | string | Widget title displayed in the UI. |
-| `row` | Yes | int | Row position from the top-left, starting at `1`. |
-| `column` | Yes | int | Column position from the top-left, starting at `1`. |
-| `width` | No | int | Widget width. Valid values: `1`–`12`. Defaults to `4`. |
-| `height` | No | int | Widget height. Valid values: `1`–`12`. Defaults to `3`. |
-| `description` | No | string | Brief description shown below the widget title in the UI. |
-| `link` | No | string | URL that the widget title links to. Makes the title a clickable hyperlink. |
-| `ignore_time_range` | No | bool | When `true`, the widget's time range overrides the dashboard time picker. Defaults to `false`. |
-| `facet_show_other_series` | No | bool | Show an "Other" group when a faceted query returns more than 2000 items. Defaults to `false`. |
+| `title` | Yes | string | Widget title shown in the UI. |
+| `row` | Yes | int | Row from top-left, starting at `1`. |
+| `column` | Yes | int | Column from top-left, starting at `1`. |
+| `width` | No | int | Widget width `1`–`12`. Defaults to `4`. |
+| `height` | No | int | Widget height `1`–`12`. Defaults to `3`. |
+| `description` | No | string | Brief description shown below the widget title. |
+| `link` | No | string | URL the widget title links to (makes the title a clickable hyperlink). |
+| `ignore_time_range` | No | bool | When `true`, this widget's time range overrides the dashboard time picker. Defaults to `false`. |
+| `facet_show_other_series` | No | bool | Show "Other" group when a facet returns >2000 items. Defaults to `false`. |
 | `legend_enabled` | No | bool | Display the chart legend. Defaults to `true`. |
-| `y_axis_left_min` | No | float | Minimum value for the left Y axis. |
-| `y_axis_left_max` | No | float | Maximum value for the left Y axis. |
-| `refresh_rate` | No | int | Data refresh interval in milliseconds. Valid values: `0` (none), `5000`, `30000`, `60000`, `300000`, `1800000`, `3600000`, `10800000`, `43200000`, `86400000`. Use `"auto"` for the default. |
-| `null_values` | No | block | How to display null values. See [`null_values`](#nested-null_values-blocks). |
-| `units` | No | block | Y axis unit customization. See [`units`](#nested-units-blocks). |
+| `y_axis_left_min` | No | float | Minimum left Y axis value. |
+| `y_axis_left_max` | No | float | Maximum left Y axis value. |
+| `refresh_rate` | No | int/string | Refresh interval in ms. Valid: `"auto"`, `0`, `5000`, `30000`, `60000`, `300000`, `1800000`, `3600000`, `10800000`, `43200000`, `86400000`. |
+| `null_values` | No | block | Null data point handling. See [`null_values`](#nested-null_values-blocks). |
+| `units` | No | block | Y axis unit labels. See [`units`](#nested-units-blocks). |
 | `colors` | No | block | Per-series color customization. See [`colors`](#nested-colors-blocks). |
-| `tooltip` | No | block | Tooltip display mode. Supported on `widget_line`, `widget_area`, `widget_stacked_bar`. See [`tooltip`](#nested-tooltip-blocks). |
-| `chart_styles` | No | block | Chart styling: line interpolation, gradient, line widths, point types. See [`chart_styles`](#nested-chart_styles-blocks). |
+| `tooltip` | No | block | Tooltip mode. Supported on `widget_line`, `widget_area`, `widget_stacked_bar`. See [`tooltip`](#nested-tooltip-blocks). |
+| `chart_styles` | No | block | Line interpolation, gradient, line widths, point types. See [`chart_styles`](#nested-chart_styles-blocks). |
 
-## Per-Widget Reference
+## Per-Widget Attributes
 
-<details>
-<summary>widget_area</summary>
+### widget\_area
 
-Displays time-series data as a filled area chart. Useful for showing trends and volume over time.
-
-**Widget-specific attributes:**
+Displays time-series data as a filled area chart.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
 | `chart_types` | No | Per-series chart type overrides. See [`chart_types`](#nested-chart_types-blocks). |
-| `unstable_chart_types` | No | **Deprecated.** Use `chart_types` instead. |
+| `unstable_chart_types` | No | **Deprecated.** Alias for `chart_types`. |
 
-**`chart_styles` support:** `line_interpolation` ✓ · `gradient` ✓ · `line_widths` — · `point_types` ✓
+`chart_styles` support: `line_interpolation` ✓ · `gradient` ✓ · `line_widths` — · `point_types` ✓
 
 ```hcl
 widget_area {
@@ -185,36 +190,25 @@ widget_area {
 
   chart_styles {
     line_interpolation = "smooth"
-    gradient {
-      enabled = true
-    }
-    point_types {
-      point_type = "circle"
-    }
+    gradient           { enabled = true }
+    point_types        { point_type = "circle" }
   }
 
-  colors {
-    color_palette = "sequentialBlue"
-  }
+  colors { color_palette = "sequentialBlue" }
 }
 ```
 
-</details>
+### widget\_bar
 
-<details>
-<summary>widget_bar</summary>
-
-Displays faceted data as a horizontal or vertical bar chart.
-
-**Widget-specific attributes:**
+Displays faceted data as a bar chart.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
-| `linked_entity_guids` | No | List of dashboard GUIDs to link to for drill-down. |
+| `linked_entity_guids` | No | List of dashboard GUIDs to link for drill-down. |
 | `filter_current_dashboard` | No | When `true`, clicking a bar filters the current dashboard. |
 
-**`chart_styles` support:** Not applicable to bar widgets.
+`chart_styles` support: not applicable to bar widgets.
 
 ```hcl
 widget_bar {
@@ -230,7 +224,6 @@ widget_bar {
   }
 
   colors {
-    color         = "#1a73e8"
     color_palette = "dynamic"
     series_overrides {
       series_name = "WebTransaction/Uri/checkout"
@@ -240,24 +233,19 @@ widget_bar {
 }
 ```
 
-</details>
+### widget\_billboard
 
-<details>
-<summary>widget_billboard</summary>
-
-Displays a single aggregated metric value prominently. Supports critical/warning thresholds and rich formatting options.
-
-**Widget-specific attributes:**
+Displays a single aggregated metric value prominently with optional critical/warning threshold coloring.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
-| `critical` | No | Threshold value above which the widget turns red. |
-| `warning` | No | Threshold value above which the widget turns yellow. |
+| `critical` | No | Value above which the widget turns red. |
+| `warning` | No | Value above which the widget turns yellow. |
 | `billboard_settings` | No | Link, visual alignment, and grid options. See [`billboard_settings`](#nested-billboard_settings-blocks). |
-| `data_format` | No | Format per column. See [`data_format`](#nested-data_format-blocks). |
+| `data_format` | No | Per-column data formatting. See [`data_format`](#nested-data_format-blocks). |
 
-**`chart_styles` support:** `line_interpolation` ✓ · `gradient` ✓ · `line_widths` — · `point_types` —
+`chart_styles` support: `line_interpolation` ✓ · `gradient` ✓ · `line_widths` — · `point_types` —
 
 ```hcl
 widget_billboard {
@@ -287,6 +275,10 @@ widget_billboard {
     }
   }
 
+  chart_styles {
+    gradient { enabled = true }
+  }
+
   data_format {
     name      = "Error %"
     type      = "decimal"
@@ -295,14 +287,9 @@ widget_billboard {
 }
 ```
 
-</details>
-
-<details>
-<summary>widget_bullet</summary>
+### widget\_bullet
 
 Displays a single metric as a horizontal bullet gauge relative to a target limit.
-
-**Widget-specific attributes:**
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
@@ -326,14 +313,9 @@ widget_bullet {
 }
 ```
 
-</details>
+### widget\_funnel
 
-<details>
-<summary>widget_funnel</summary>
-
-Shows conversion rates across a sequence of steps as a funnel visualization.
-
-**Widget-specific attributes:**
+Shows conversion rates across sequential steps as a funnel chart.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
@@ -352,20 +334,13 @@ widget_funnel {
     query      = "FROM PageView SELECT funnel(session, WHERE pageUrl LIKE '%/cart%' AS 'Cart', WHERE pageUrl LIKE '%/checkout%' AS 'Checkout', WHERE pageUrl LIKE '%/confirmation%' AS 'Confirmed') SINCE 1 day ago"
   }
 
-  colors {
-    color_palette = "sequentialBlue"
-  }
+  colors { color_palette = "sequentialBlue" }
 }
 ```
 
-</details>
+### widget\_heatmap
 
-<details>
-<summary>widget_heatmap</summary>
-
-Displays data density as a color-coded grid. Useful for visualizing distribution patterns across two dimensions.
-
-**Widget-specific attributes:**
+Displays data density as a color-coded grid. Useful for distribution patterns across two dimensions.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
@@ -386,26 +361,19 @@ widget_heatmap {
     query      = "FROM Transaction SELECT histogram(duration, buckets: 20, width: 0.1) FACET appName SINCE 1 hour ago"
   }
 
-  colors {
-    color_palette = "sequentialBlue"
-  }
+  colors { color_palette = "sequentialBlue" }
 }
 ```
 
-</details>
+### widget\_histogram
 
-<details>
-<summary>widget_histogram</summary>
-
-Renders a frequency distribution (histogram) of a numeric attribute.
-
-**Widget-specific attributes:**
+Renders a frequency distribution of a numeric attribute.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
 
-**`chart_styles` support:** `line_interpolation` ✓ · `gradient` ✓ · `line_widths` — · `point_types` —
+`chart_styles` support: `line_interpolation` ✓ · `gradient` ✓ · `line_widths` — · `point_types` —
 
 ```hcl
 widget_histogram {
@@ -421,25 +389,16 @@ widget_histogram {
   }
 
   chart_styles {
-    gradient {
-      enabled = true
-    }
+    gradient { enabled = true }
   }
 
-  colors {
-    color_palette = "sequentialBlue"
-  }
+  colors { color_palette = "sequentialBlue" }
 }
 ```
 
-</details>
-
-<details>
-<summary>widget_json</summary>
+### widget\_json
 
 Displays raw NRQL query results as formatted JSON. Useful for debugging and inspecting data shapes.
-
-**Widget-specific attributes:**
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
@@ -460,27 +419,22 @@ widget_json {
 }
 ```
 
-</details>
+### widget\_line
 
-<details>
-<summary>widget_line</summary>
-
-Displays time-series data as line charts. The most feature-rich widget type, with full support for dual Y axes, thresholds, chart styling, and per-series overrides.
-
-**Widget-specific attributes:**
+The most feature-rich widget. Displays time-series data as line charts with full support for dual Y axes, thresholds, chart styling, and per-series overrides.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
 | `y_axis_left_zero` | No | When `true`, Y axis starts at 0 regardless of data range. |
-| `y_axis_left_scale` | No | Scale for the left Y axis. Valid values: `linear`, `logarithmic`. |
+| `y_axis_left_scale` | No | Left Y axis scale. Valid values: `linear`, `logarithmic`. |
 | `y_axis_right` | No | Right Y axis configuration. See [`y_axis_right`](#nested-y_axis_right-blocks). |
-| `threshold` | No | One or more threshold bands. See [`threshold` (line)](#nested-threshold-blocks-line-widget). |
+| `threshold` | No | One or more colored horizontal threshold bands. See [`threshold` (line)](#nested-threshold-blocks-line-widget). |
 | `is_label_visible` | No | When `true`, threshold labels are always visible. |
 | `chart_types` | No | Per-series chart type overrides. See [`chart_types`](#nested-chart_types-blocks). |
-| `unstable_chart_types` | No | **Deprecated.** Use `chart_types` instead. |
+| `unstable_chart_types` | No | **Deprecated.** Alias for `chart_types`. |
 
-**`chart_styles` support:** `line_interpolation` ✓ · `gradient` ✓ · `line_widths` ✓ · `point_types` ✓
+`chart_styles` support: `line_interpolation` ✓ · `gradient` ✓ · `line_widths` ✓ · `point_types` ✓ (full support)
 
 ```hcl
 widget_line {
@@ -530,9 +484,7 @@ widget_line {
 
   chart_styles {
     line_interpolation = "smooth"
-    gradient {
-      enabled = false
-    }
+    gradient           { enabled = false }
     line_widths {
       line_width = 2
       series_overrides {
@@ -549,9 +501,7 @@ widget_line {
     }
   }
 
-  tooltip {
-    mode = "all"
-  }
+  tooltip { mode = "all" }
 
   units {
     unit = "s"
@@ -563,14 +513,9 @@ widget_line {
 }
 ```
 
-</details>
+### widget\_log\_table
 
-<details>
-<summary>widget_log_table</summary>
-
-Displays log data in a structured table format using the Logs event type.
-
-**Widget-specific attributes:**
+Displays log data in a structured table using the Logs event type.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
@@ -591,20 +536,13 @@ widget_log_table {
 }
 ```
 
-</details>
+### widget\_markdown
 
-<details>
-<summary>widget_markdown</summary>
-
-Renders static Markdown content. Useful for dashboard notes, instructions, and links.
-
-**Widget-specific attributes:**
+Renders static Markdown content. Does not support `nrql_query`.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
-| `text` | Yes | Markdown source content to render in the widget. |
-
--> **NOTE:** `widget_markdown` does not support `nrql_query`. It renders static text only.
+| `text` | Yes | Markdown source content to render. |
 
 ```hcl
 widget_markdown {
@@ -622,20 +560,13 @@ widget_markdown {
     - **Top row**: Current error rate and throughput
     - **Middle row**: Transaction latency trends
     - **Bottom row**: Infrastructure metrics
-
-    > Data refreshes every 60 seconds. Time picker applies to all widgets unless overridden.
   EOT
 }
 ```
 
-</details>
-
-<details>
-<summary>widget_pie</summary>
+### widget\_pie
 
 Displays proportional data as a pie or donut chart.
-
-**Widget-specific attributes:**
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
@@ -643,7 +574,7 @@ Displays proportional data as a pie or donut chart.
 | `linked_entity_guids` | No | List of dashboard GUIDs for drill-down. |
 | `filter_current_dashboard` | No | When `true`, clicking a slice filters the current dashboard. |
 
-**`chart_styles` support:** `line_interpolation` ✓ · `gradient` ✓ · `line_widths` — · `point_types` —
+`chart_styles` support: `line_interpolation` ✓ · `gradient` ✓ · `line_widths` — · `point_types` —
 
 ```hcl
 widget_pie {
@@ -659,33 +590,24 @@ widget_pie {
   }
 
   chart_styles {
-    gradient {
-      enabled = true
-    }
+    gradient { enabled = true }
   }
 
-  colors {
-    color_palette = "dynamic"
-  }
+  colors { color_palette = "dynamic" }
 }
 ```
 
-</details>
-
-<details>
-<summary>widget_stacked_bar</summary>
+### widget\_stacked\_bar
 
 Displays time-series data as stacked bar segments. Useful for showing composition over time.
-
-**Widget-specific attributes:**
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
 | `chart_types` | No | Per-series chart type overrides. See [`chart_types`](#nested-chart_types-blocks). |
-| `unstable_chart_types` | No | **Deprecated.** Use `chart_types` instead. |
+| `unstable_chart_types` | No | **Deprecated.** Alias for `chart_types`. |
 
-**`chart_styles` support:** `line_interpolation` — · `gradient` ✓ · `line_widths` — · `point_types` —
+`chart_styles` support: `line_interpolation` — · `gradient` ✓ · `line_widths` — · `point_types` —
 
 ```hcl
 widget_stacked_bar {
@@ -701,36 +623,24 @@ widget_stacked_bar {
   }
 
   chart_styles {
-    gradient {
-      enabled = true
-    }
+    gradient { enabled = true }
   }
 
-  tooltip {
-    mode = "all"
-  }
-
-  colors {
-    color_palette = "dynamic"
-  }
+  tooltip { mode = "all" }
+  colors  { color_palette = "dynamic" }
 }
 ```
 
-</details>
-
-<details>
-<summary>widget_table</summary>
+### widget\_table
 
 Displays tabular data with sorting, filtering, thresholds, and column formatting.
-
-**Widget-specific attributes:**
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
 | `linked_entity_guids` | No | List of dashboard GUIDs for drill-down. |
 | `filter_current_dashboard` | No | When `true`, clicking a row filters the current dashboard. |
-| `hidden_columns` | No | Columns to hide from the table view. See [`hidden_columns`](#nested-hidden_columns-blocks). |
+| `hidden_columns` | No | Columns to hide. See [`hidden_columns`](#nested-hidden_columns-blocks). |
 | `initial_sorting` | No | Default sort column and direction. See [`initial_sorting`](#nested-initial_sorting-blocks). |
 | `threshold` | No | Per-column value thresholds. See [`threshold` (table)](#nested-threshold-blocks-table-widget). |
 | `data_format` | No | Per-column data formatting. See [`data_format`](#nested-data_format-blocks). |
@@ -745,7 +655,7 @@ widget_table {
 
   nrql_query {
     account_id = YOUR_ACCOUNT_ID
-    query      = "FROM Transaction SELECT average(duration) AS 'Avg Duration', max(duration) AS 'Max Duration', count(*) AS 'Count', appName FROM Transaction FACET name SINCE 1 hour ago LIMIT 50"
+    query      = "FROM Transaction SELECT average(duration) AS 'Avg Duration', max(duration) AS 'Max Duration', count(*) AS 'Count', appName FACET name SINCE 1 hour ago LIMIT 50"
   }
 
   initial_sorting {
@@ -784,19 +694,14 @@ widget_table {
 }
 ```
 
-</details>
+### widget\_treemap
 
-<details>
-<summary>widget_treemap</summary>
-
-Displays hierarchical data as nested rectangles sized by a metric value. Supports categorical and sequential color grouping modes.
-
-**Widget-specific attributes:**
+Displays hierarchical data as nested rectangles sized by a metric value.
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
 | `nrql_query` | Yes | One or more NRQL queries. See [`nrql_query` (widget)](#nested-nrql_query-blocks-for-widgets). |
-| `colors` | No | Color configuration including `group_color_mode`. See [`colors`](#nested-colors-blocks). |
+| `colors` | No | Color configuration. `group_color_mode` is unique to treemap. See [`colors`](#nested-colors-blocks). |
 
 -> **NOTE:** `group_color_mode` is only valid on `widget_treemap`. Valid values: `categorical`, `sequential`.
 
@@ -819,24 +724,22 @@ widget_treemap {
 }
 ```
 
-</details>
-
 ## Nested Block Reference
 
 ### Nested `nrql_query` blocks (for Widgets)
 
-Nested `nrql_query` blocks in a **widget** allow one or more NRQL queries against one or more accounts.
+Nested `nrql_query` blocks in a **widget** make one or more NRQL queries against one or more accounts.
 
--> **NOTE (v3.65.0+):** `account_id` now accepts a JSON-encoded list of account IDs (e.g., `jsonencode([12345, 67890])`), enabling cross-account widgets in a single query block.
+-> **NOTE (v3.65.0+):** `account_id` now accepts a JSON-encoded list of account IDs (e.g., `jsonencode([12345, 67890])`), enabling cross-account queries in a single widget.
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `account_id` | No | Account ID(s) to query. Single value: `12345`. Multiple: `jsonencode([12345, 67890])`. Defaults to the provider's configured account. |
-| `query` | Yes | Valid NRQL query string. |
+| `account_id` | No | Account ID(s) to query. Single: `12345`. Multiple: `jsonencode([12345, 67890])`. Defaults to the provider's configured account. |
+| `query` | Yes | Valid NRQL query string. See [Writing NRQL Queries](https://docs.newrelic.com/docs/insights/nrql-new-relic-query-language/using-nrql/introduction-nrql). |
 
 -> **NOTE:** If a widget queries an account for which you lack permissions, the apply succeeds but the widget shows "data inaccessible" in the UI.
 
--> **NOTE:** This `nrql_query` block is distinct from the one used inside `variable` blocks. See [Schema Differences](#important-nrql_query-blocks-schema-differences).
+-> **NOTE:** This `nrql_query` block is distinct from the one used in `variable` blocks — they use different attribute names for account IDs. See [Schema Differences](#important-nrql_query-blocks-schema-differences).
 
 ```hcl
 # Single account
@@ -863,8 +766,8 @@ Dashboard variables can be referenced in NRQL queries using `{{variable_name}}` 
 | `title` | No | Human-friendly label shown in the UI. |
 | `default_values` | No | Default selected values. Use `["*"]` to select all. |
 | `is_multi_selection` | No | Allow selecting multiple values. Only for `nrql` or `enum` types. |
-| `replacement_strategy` | No | How the variable is substituted in NRQL. Valid values: `default`, `identifier`, `number`, `string`. |
-| `item` | No | Possible values for `enum` type. See [`item`](#nested-item-blocks). |
+| `replacement_strategy` | No | How the variable substitutes in NRQL. Valid values: `default`, `identifier`, `number`, `string`. |
+| `item` | No | Selectable values for `enum` type. See [`item`](#nested-item-blocks). |
 | `nrql_query` | No | NRQL query for `nrql` type. See [`nrql_query` (variable)](#nested-nrql_query-blocks-for-variables). |
 | `options` | No | Additional options (see below). |
 
@@ -873,9 +776,9 @@ Dashboard variables can be referenced in NRQL queries using `{{variable_name}}` 
 | Attribute | Description |
 |-----------|-------------|
 | `ignore_time_range` | (`nrql` type only) Override the time picker with the variable's query time range. |
-| `excluded` | When `true`, the variable's condition is not injected into the query. |
+| `excluded` | When `true`, the variable's condition is excluded from the query. Defaults to `false`. |
 | `show_apply_action` | When multi-selection is enabled, show an "Apply" button to confirm selections. |
-| `hidden_on_variables_bar` | When `true`, hide the variable from the top variables bar while still allowing it in queries. |
+| `hidden_on_variables_bar` | When `true`, hide the variable from the top variables bar while still allowing it in NRQL queries. |
 
 ```hcl
 # NRQL variable
@@ -903,14 +806,8 @@ variable {
   type                 = "enum"
   replacement_strategy = "default"
 
-  item {
-    title = "Production"
-    value = "production"
-  }
-  item {
-    title = "Staging"
-    value = "staging"
-  }
+  item { title = "Production"; value = "production" }
+  item { title = "Staging";    value = "staging"    }
 
   options {
     hidden_on_variables_bar = false
@@ -932,12 +829,12 @@ Nested `nrql_query` blocks in a **variable** populate the variable's selectable 
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `account_ids` | No | List of account IDs to query, e.g., `[12345, 67890]`. Defaults to the provider's configured account. |
+| `account_ids` | No | List of account IDs, e.g., `[12345, 67890]`. Defaults to the provider's configured account. |
 | `query` | Yes | Valid NRQL query string. |
 
--> **NOTE:** Specifying `account_ids` explicitly is strongly recommended. It makes the queried accounts visible in state, helps Terraform detect drift if the value is changed in the UI, and prevents ambiguity when the same config is applied across multiple environments.
+-> **NOTE:** Specifying `account_ids` explicitly is strongly recommended. It makes the queried accounts visible in state, helps Terraform detect drift if the value changes in the UI, and prevents ambiguity across environments.
 
--> **NOTE:** This `nrql_query` block uses `account_ids` (plural, list of ints). The widget version uses `account_id` (singular, string or JSON-encoded). See [Schema Differences](#important-nrql_query-blocks-schema-differences).
+-> **NOTE:** This block uses `account_ids` (plural, list of ints). The widget version uses `account_id` (singular, string or JSON-encoded). See [Schema Differences](#important-nrql_query-blocks-schema-differences).
 
 ### Nested `item` blocks
 
@@ -950,55 +847,34 @@ Used within `variable` blocks of type `enum` to define the list of selectable va
 
 ### Nested `data_format` blocks
 
-Formats individual columns in `widget_billboard` and `widget_table`. Applies to columns returned by the NRQL query.
+Formats individual columns in `widget_billboard` and `widget_table`.
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `name` | Yes | Column name to format. |
+| `name` | Yes | Column name to format (must match the NRQL alias or attribute name). |
 | `type` | Yes | Format category. Valid values: `decimal`, `date`, `duration`, `recent-relative`, `custom`, `humanized`. |
 | `format` | No | Date format string. Only used when `type = "custom"`. |
-| `precision` | No | Number of decimal places. Only used when `type = "decimal"`. |
+| `precision` | No | Decimal places. Only used when `type = "decimal"`. |
 
 **`format` values for `type = "custom"`:**
 
-| Value | Format |
-|-------|--------|
+| Value | Rendered format |
+|-------|----------------|
 | `%b %d, %Y` | `MMM DD, YYYY` |
 | `%d/%m/%Y` | `DD/MM/YYYY (EU)` |
 | `%x` | `DD/MM/YYYY (USA)` |
-| `%I:%M%p` | 12-hour format |
-| `%H:%Mh` | 24-hour format |
+| `%I:%M%p` | 12-hour |
+| `%H:%Mh` | 24-hour |
 | `%H:%Mh UTC (%Z)` | 24-hour with timezone |
 | `%Y-%m-%dT%X.%L%Z` | ISO with timezone |
 | `%b %d, %Y, %X` | `MMM DD, YYYY, hh:mm:ss` |
 | `%X` | `hh:mm:ss` |
 
 ```hcl
-# Duration column
-data_format {
-  name = "duration"
-  type = "duration"
-}
-
-# Custom date format
-data_format {
-  name   = "timestamp"
-  type   = "custom"
-  format = "%Y-%m-%dT%X.%L%Z"
-}
-
-# Decimal with precision
-data_format {
-  name      = "rate"
-  type      = "decimal"
-  precision = 2
-}
-
-# Autoformat numeric
-data_format {
-  name = "count"
-  type = "humanized"
-}
+data_format { name = "duration";  type = "duration"                    }
+data_format { name = "timestamp"; type = "custom"; format = "%Y-%m-%dT%X.%L%Z" }
+data_format { name = "rate";      type = "decimal"; precision = 2      }
+data_format { name = "count";     type = "humanized"                   }
 ```
 
 ### Nested `billboard_settings` blocks
@@ -1011,22 +887,22 @@ Billboard-specific configuration for links, visual alignment, and grid layout.
 | `visual` | No | Visual alignment and display settings (nested block). |
 | `grid_options` | No | Grid layout configuration (nested block). |
 
-**`link` attributes:**
+**`link` nested attributes:**
 
 | Attribute | Description |
 |-----------|-------------|
-| `new_tab` | Open the link in a new browser tab. Defaults to `false`. |
+| `new_tab` | Open in a new browser tab. Defaults to `false`. |
 | `title` | Link tooltip/label text. |
 | `url` | Destination URL when the billboard is clicked. |
 
-**`visual` attributes:**
+**`visual` nested attributes:**
 
 | Attribute | Description |
 |-----------|-------------|
 | `alignment` | Content alignment. Valid values: `inline`, `stacked`. |
 | `display` | What to display. Valid values: `auto`, `all`, `none`, `label`, `value`. |
 
-**`grid_options` attributes:**
+**`grid_options` nested attributes:**
 
 | Attribute | Description |
 |-----------|-------------|
@@ -1041,19 +917,14 @@ Controls how null data points are rendered in charts.
 | Argument | Required | Description |
 |----------|----------|-------------|
 | `null_value` | No | Global null handling. Valid values: `default`, `remove`, `preserve`, `zero`. |
-| `series_overrides` | No | Per-series null handling overrides. Each block has `null_value` and `series_name`. |
+| `series_overrides` | No | Per-series overrides. Each block has `null_value` and `series_name`. |
 
 ```hcl
 null_values {
   null_value = "zero"
-
   series_overrides {
     series_name = "Avg CPU User Percent"
     null_value  = "remove"
-  }
-  series_overrides {
-    series_name = "Avg CPU Idle Percent"
-    null_value  = "preserve"
   }
 }
 ```
@@ -1064,13 +935,12 @@ Customizes the unit label on the Y axis and per series.
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `unit` | No | Global unit label for the Y axis (e.g., `"ms"`, `"%"`, `"GB"`). |
+| `unit` | No | Global unit label (e.g., `"ms"`, `"%"`, `"GB"`). |
 | `series_overrides` | No | Per-series unit overrides. Each block has `unit` and `series_name`. |
 
 ```hcl
 units {
   unit = "ms"
-
   series_overrides {
     series_name = "Error Rate"
     unit        = "%"
@@ -1080,20 +950,18 @@ units {
 
 ### Nested `colors` blocks
 
-Customizes chart colors globally, per palette, or per series.
+Customizes chart colors globally, by palette, or per series.
 
 | Argument | Required | Description |
 |----------|----------|-------------|
 | `color` | No | Global base color. Accepted formats: RGB, HEX, or HSL. |
-| `color_palette` | No | Built-in color palette. Valid values: `consistent`, `dynamic`, `sequentialBlue`. Supported on: `widget_line`, `widget_area`, `widget_stacked_bar`, `widget_treemap`, `widget_bar`, `widget_billboard`, `widget_pie`, `widget_histogram`, `widget_heatmap`, `widget_funnel`. |
-| `group_color_mode` | No | Treemap color grouping mode. Valid values: `categorical`, `sequential`. **Only applies to `widget_treemap`.** |
+| `color_palette` | No | Built-in color palette. Valid values: `consistent`, `dynamic`, `sequentialBlue`. Supported on all widget types that accept a `colors` block. |
+| `group_color_mode` | No | Treemap color grouping mode. Valid values: `categorical`, `sequential`. **Only valid on `widget_treemap`.** |
 | `series_overrides` | No | Per-series color overrides. Each block has `color` and `series_name`. |
 
 ```hcl
-# Color palette example
-colors {
-  color_palette = "dynamic"
-}
+# Palette
+colors { color_palette = "dynamic" }
 
 # Per-series overrides
 colors {
@@ -1108,29 +976,25 @@ colors {
   }
 }
 
-# Treemap with sequential grouping
-colors {
-  group_color_mode = "sequential"
-}
+# Treemap sequential grouping
+colors { group_color_mode = "sequential" }
 ```
 
 ### Nested `tooltip` blocks
 
-Controls how tooltips appear when hovering over chart data points. Supported on `widget_line`, `widget_area`, and `widget_stacked_bar`.
+Controls tooltip behavior when hovering over chart data points. Supported on `widget_line`, `widget_area`, and `widget_stacked_bar`.
 
 | Argument | Required | Description |
 |----------|----------|-------------|
 | `mode` | Yes | Tooltip display mode. Valid values: `all` (all series), `single` (one series), `hidden` (no tooltips). |
 
 ```hcl
-tooltip {
-  mode = "single"
-}
+tooltip { mode = "single" }
 ```
 
 ### Nested `chart_styles` blocks
 
-Customizes the visual appearance of charts. Widget support varies:
+Customizes chart line and point appearance. Widget support varies by type:
 
 | Widget | `line_interpolation` | `gradient` | `line_widths` | `point_types` |
 |--------|:--------------------:|:----------:|:-------------:|:-------------:|
@@ -1141,41 +1005,39 @@ Customizes the visual appearance of charts. Widget support varies:
 | `widget_pie` | ✓ | ✓ | — | — |
 | `widget_histogram` | ✓ | ✓ | — | — |
 
--> **NOTE:** Attributes not supported by a widget type are silently ignored. For example, `line_widths` on a `widget_area` will have no effect.
+-> **NOTE:** Attributes not supported by a widget type are silently ignored.
 
-**`line_interpolation`** — Controls how data points are connected.
+**`line_interpolation`** — how data points are connected:
 
 | Value | Description |
 |-------|-------------|
 | `linear` | Straight lines between points. |
 | `smooth` | Curved (bezier) lines. |
-| `stepBefore` | Step function, step occurs before the data point. |
-| `stepAfter` | Step function, step occurs after the data point. |
+| `stepBefore` | Step function, step before the data point. |
+| `stepAfter` | Step function, step after the data point. |
 
-**`gradient`** — Enables a vertical color gradient fill.
-
-| Attribute | Required | Description |
-|-----------|----------|-------------|
-| `enabled` | Yes | `true` to enable the gradient effect, `false` to disable. |
-
-**`line_widths`** — Configures line thickness. Supported on `widget_line` only.
+**`gradient`** — vertical color gradient fill:
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
-| `line_width` | No | Global line width. Valid values: `0` (default), `1`, `2`, `3`, `4`. |
+| `enabled` | Yes | `true` to enable the gradient, `false` to disable. |
+
+**`line_widths`** — line thickness. Supported on `widget_line` only:
+
+| Attribute | Required | Description |
+|-----------|----------|-------------|
+| `line_width` | No | Global line width. Valid values: `0` (reset to default), `1`, `2`, `3`, `4`. |
 | `series_overrides` | No | Per-series overrides. Each block has `series_name` (required) and `line_width` (required, same valid values). |
 
-**`point_types`** — Configures data point markers. Supported on `widget_line` and `widget_area`.
+**`point_types`** — data point markers. Supported on `widget_line` and `widget_area`:
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
-| `point_type` | No | Global point marker shape. Valid values: `none`, `circle`, `square`, `diamond`. |
+| `point_type` | No | Global point marker. Valid values: `none`, `circle`, `square`, `diamond`. |
 | `series_overrides` | No | Per-series overrides. Each block has `series_name` (required) and `point_type` (required, same valid values). |
 
-**Examples:**
-
 ```hcl
-# Smooth line with gradient and per-series line width overrides
+# Line widget — full chart_styles
 widget_line {
   title  = "CPU and Memory"
   row    = 1
@@ -1188,9 +1050,7 @@ widget_line {
 
   chart_styles {
     line_interpolation = "smooth"
-    gradient {
-      enabled = false
-    }
+    gradient           { enabled = false }
     line_widths {
       line_width = 2
       series_overrides {
@@ -1208,7 +1068,7 @@ widget_line {
   }
 }
 
-# Area with gradient and step interpolation
+# Area widget — gradient + step interpolation
 widget_area {
   title  = "Request Volume"
   row    = 1
@@ -1221,28 +1081,7 @@ widget_area {
 
   chart_styles {
     line_interpolation = "stepAfter"
-    gradient {
-      enabled = true
-    }
-  }
-}
-
-# Billboard with gradient
-widget_billboard {
-  title  = "Active Sessions"
-  row    = 1
-  column = 1
-
-  nrql_query {
-    account_id = YOUR_ACCOUNT_ID
-    query      = "FROM Transaction SELECT uniqueCount(session) SINCE 5 minutes ago"
-  }
-
-  chart_styles {
-    line_interpolation = "smooth"
-    gradient {
-      enabled = true
-    }
+    gradient           { enabled = true }
   }
 }
 ```
@@ -1253,11 +1092,11 @@ Overrides the chart type for individual series. Supported on `widget_line`, `wid
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `series_overrides` | No | List of per-series overrides. Each block has `series_name` (required) and `chart_type` (required). |
+| `series_overrides` | No | Per-series overrides. Each block has `series_name` (required) and `chart_type` (required). |
 
 Valid `chart_type` values: `area`, `line`.
 
--> **NOTE:** `unstable_chart_types` is a deprecated alias for `chart_types` and will be removed in a future release. Use `chart_types` instead.
+-> **NOTE:** `unstable_chart_types` is a deprecated alias for `chart_types` and will be removed in a future release.
 
 ```hcl
 widget_line {
@@ -1285,22 +1124,13 @@ Hides specific columns from a `widget_table`. The column data is still fetched b
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `column_name` | Yes | Exact name of the column to hide (must match the NRQL alias or attribute name). |
+| `column_name` | Yes | Exact column name to hide (must match the NRQL alias or attribute name). |
 
 ```hcl
 widget_table {
-  title  = "Transactions"
-  row    = 1
-  column = 1
-
-  nrql_query {
-    account_id = YOUR_ACCOUNT_ID
-    query      = "FROM Transaction SELECT name, duration, appName, appId SINCE 1 hour ago LIMIT 50"
-  }
-
-  hidden_columns {
-    column_name = "appId"
-  }
+  # ...
+  hidden_columns { column_name = "appId"       }
+  hidden_columns { column_name = "entityGuid"  }
 }
 ```
 
@@ -1316,19 +1146,8 @@ Defines colored horizontal bands on a line chart to indicate severity zones.
 | `severity` | Yes | Visual severity. Valid values: `warning`, `severe`, `critical`, `success`, `unavailable`. |
 
 ```hcl
-threshold {
-  name     = "Warning Zone"
-  from     = 0.5
-  to       = 1.0
-  severity = "warning"
-}
-
-threshold {
-  name     = "Critical Zone"
-  from     = 1.0
-  to       = 10.0
-  severity = "critical"
-}
+threshold { name = "Warning Zone";  from = 0.5; to = 1.0;  severity = "warning"  }
+threshold { name = "Critical Zone"; from = 1.0; to = 10.0; severity = "critical" }
 ```
 
 ### Nested `threshold` blocks (table widget)
@@ -1343,19 +1162,8 @@ Applies cell-level color coding to a specific column in a `widget_table`.
 | `severity` | Yes | Visual severity. Valid values: `warning`, `severe`, `critical`, `success`, `unavailable`. |
 
 ```hcl
-threshold {
-  column_name = "duration"
-  from        = 1.0
-  to          = 2.0
-  severity    = "warning"
-}
-
-threshold {
-  column_name = "duration"
-  from        = 2.0
-  to          = 100.0
-  severity    = "critical"
-}
+threshold { column_name = "duration"; from = 1.0; to = 2.0;   severity = "warning"  }
+threshold { column_name = "duration"; from = 2.0; to = 100.0; severity = "critical" }
 ```
 
 ### Nested `initial_sorting` blocks
@@ -1368,10 +1176,7 @@ Sets the default sort column and direction for `widget_table`.
 | `direction` | Yes | Sort direction. Valid values: `asc`, `desc`. |
 
 ```hcl
-initial_sorting {
-  name      = "duration"
-  direction = "desc"
-}
+initial_sorting { name = "duration"; direction = "desc" }
 ```
 
 ### Nested `y_axis_right` blocks
@@ -1398,22 +1203,18 @@ y_axis_right {
 
 ## Important: `nrql_query` Blocks: Schema Differences
 
-Widget and variable `nrql_query` blocks use **different** attribute names and formats for account IDs:
+Widget and variable `nrql_query` blocks use **different** attribute names for account IDs:
 
 | Context | Attribute | Format | Example |
 |---------|-----------|--------|---------|
 | **Widget** `nrql_query` | `account_id` | String/number or JSON-encoded array | `12345` or `jsonencode([12345, 67890])` |
 | **Variable** `nrql_query` | `account_ids` | List of integers | `[12345, 67890]` |
 
-**Why the difference?**
-- Variables were designed with multi-account support from the beginning (`account_ids` as a list, v3.9.0+).
-- Widgets originally supported only a single account; multi-account support was added later (v3.65.0+) using JSON encoding for backward compatibility.
+**Why the difference?** Variables were designed with multi-account support from the start (`account_ids` as a list, v3.9.0+). Widgets originally supported only a single account; multi-account support was added later (v3.65.0+) using JSON encoding for backward compatibility.
 
 ## Additional Examples
 
-### Use the New Relic CLI to convert an existing dashboard
-
-Convert an existing dashboard from the UI to Terraform HCL:
+### Convert an existing dashboard to Terraform
 
 1. [Download and install the New Relic CLI](https://github.com/newrelic/newrelic-cli#installation--upgrades)
 2. [Export the dashboard JSON from the New Relic UI](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/dashboards-charts-import-export-data/#dashboards)
@@ -1421,7 +1222,7 @@ Convert an existing dashboard from the UI to Terraform HCL:
 
 If you encounter conversion issues, [open a ticket on the New Relic CLI repository](https://github.com/newrelic/newrelic-cli/issues/new/choose).
 
-### Create a two-page dashboard
+### Two-page cross-account dashboard
 
 ```hcl
 resource "newrelic_one_dashboard" "multi_page" {
@@ -1468,22 +1269,18 @@ resource "newrelic_one_dashboard" "multi_page" {
       width  = 12
       height = 4
 
-      # Cross-account: each nrql_query targets a different account
       nrql_query {
         account_id = FIRST_ACCOUNT_ID
-        query      = "FROM Metric SELECT rate(count(apm.service.transaction.duration), 1 minute) AS 'Account 1 Throughput' TIMESERIES SINCE 1 hour ago"
+        query      = "FROM Metric SELECT rate(count(apm.service.transaction.duration), 1 minute) AS 'Account 1' TIMESERIES SINCE 1 hour ago"
       }
 
       nrql_query {
         account_id = SECOND_ACCOUNT_ID
-        query      = "FROM Metric SELECT rate(count(apm.service.transaction.duration), 1 minute) AS 'Account 2 Throughput' TIMESERIES SINCE 1 hour ago"
+        query      = "FROM Metric SELECT rate(count(apm.service.transaction.duration), 1 minute) AS 'Account 2' TIMESERIES SINCE 1 hour ago"
       }
 
       y_axis_left_zero = false
-
-      tooltip {
-        mode = "all"
-      }
+      tooltip          { mode = "all" }
     }
   }
 
@@ -1498,9 +1295,7 @@ resource "newrelic_one_dashboard" "multi_page" {
       query       = "FROM Transaction SELECT uniques(appName) SINCE 1 day ago"
     }
 
-    options {
-      show_apply_action = false
-    }
+    options { show_apply_action = false }
   }
 }
 ```
