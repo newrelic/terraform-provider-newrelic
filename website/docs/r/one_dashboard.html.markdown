@@ -864,7 +864,7 @@ Used within `variable` blocks of type `enum` to define the list of selectable va
 
 ### Nested `data_format` blocks
 
-Formats individual columns in `widget_billboard` and `widget_table`.
+Formats individual columns in a widget's data output. Available on all widgets but most commonly used with `widget_billboard` and `widget_table`.
 
 | Argument | Required | Description |
 |----------|----------|-------------|
@@ -1170,7 +1170,7 @@ threshold { column_name = "duration"; from = "2.0"; to = "100.0"; severity = "cr
 
 ### Nested `initial_sorting` blocks
 
-Sets the default sort column and direction when the widget is first loaded. Applies to `widget_table`.
+Sets the default sort column and direction when the widget is first loaded. Supported on all widgets but only meaningful for `widget_table`.
 
 | Argument | Required | Description |
 |----------|----------|-------------|
@@ -1323,3 +1323,11 @@ New Relic dashboards can be imported using their GUID:
 ```bash
 $ terraform import newrelic_one_dashboard.my_dashboard <dashboard GUID>
 ```
+
+## See Also
+
+- [`newrelic_one_dashboard_json`](one_dashboard_json.html) — Create a dashboard from a raw JSON blob (useful for dashboards exported from the UI).
+- [`newrelic_one_dashboard_raw`](one_dashboard_raw.html) — Create a dashboard using a raw widget definition map.
+- [New Relic NRQL reference](https://docs.newrelic.com/docs/query-your-data/nrql-new-relic-query-language/get-started/introduction-nrql-new-relics-query-language/) — NRQL language reference for writing queries.
+- [New Relic dashboard guide](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/) — Overview of New Relic dashboards and how they work.
+- [Import/export dashboards](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/dashboards-charts-import-export-data/) — How to export a dashboard JSON for use with `newrelic_one_dashboard_json` or the CLI converter.
