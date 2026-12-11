@@ -5,6 +5,7 @@ package newrelic
 import (
 	"testing"
 
+	"github.com/newrelic/newrelic-client-go/v2/pkg/dashboards"
 	"github.com/newrelic/newrelic-client-go/v2/pkg/entities"
 	"github.com/stretchr/testify/assert"
 )
@@ -179,4 +180,319 @@ func TestExpandDashboardBillboardThresholdNullValue(t *testing.T) {
 	assert.Contains(t, out, "critical")
 	assert.NotContains(t, out, "warning")
 	assert.Equal(t, out["critical"], "2")
+}
+
+func TestFlattenDashboardWidgetChartTypes_Basic(t *testing.T) {
+	in := &dashboards.DashboardWidgetChartTypes{
+		SeriesOverrides: []dashboards.DashboardWidgetChartTypesSeriesOverride{
+			{SeriesName: "series1", ChartType: "area"},
+			{SeriesName: "series2", ChartType: "line"},
+		},
+	}
+	out := flattenDashboardWidgetChartTypes(in)
+	list := out.([]interface{})
+	assert.Len(t, list, 1)
+	m := list[0].(map[string]interface{})
+	overrides := m["series_overrides"].([]interface{})
+	assert.Len(t, overrides, 2)
+	first := overrides[0].(map[string]interface{})
+	assert.Equal(t, "series1", first["series_name"])
+	assert.Equal(t, "area", first["chart_type"])
+}
+
+func TestFlattenDashboardWidgetChartTypes_Nil(t *testing.T) {
+	out := flattenDashboardWidgetChartTypes(nil)
+	assert.Nil(t, out)
+}
+
+func TestFlattenDashboardWidgetHiddenColumns_Basic(t *testing.T) {
+	in := []*dashboards.DashboardWidgetHiddenColumn{
+		{ColumnName: "appName"},
+		{ColumnName: "duration"},
+	}
+	out := flattenDashboardWidgetHiddenColumns(in)
+	list := out.([]interface{})
+	assert.Len(t, list, 2)
+	assert.Equal(t, "appName", list[0].(map[string]interface{})["column_name"])
+	assert.Equal(t, "duration", list[1].(map[string]interface{})["column_name"])
+}
+
+func TestFlattenDashboardWidgetHiddenColumns_Empty(t *testing.T) {
+	out := flattenDashboardWidgetHiddenColumns([]*dashboards.DashboardWidgetHiddenColumn{})
+	// empty input returns an empty (non-nil) slice — that is correct behavior
+	list := out.([]interface{})
+	assert.Empty(t, list)
+}
+
+func TestFlattenDashboardWidgetColors_WithColorPalette(t *testing.T) {
+	in := &dashboards.DashboardWidgetColors{
+		ColorPalette: "dynamic",
+		SeriesOverrides: []dashboards.DashboardWidgetColorOverrides{
+			{SeriesName: "series1", Color: "#ff0000"},
+		},
+	}
+	out := flattenDashboardWidgetColors(in)
+	list := out.([]interface{})
+	assert.Len(t, list, 1)
+	m := list[0].(map[string]interface{})
+	assert.Equal(t, "dynamic", m["color_palette"])
+}
+
+func TestFlattenDashboardWidgetColorsTreemap_WithGroupColorMode(t *testing.T) {
+	in := &dashboards.DashboardWidgetColors{
+		GroupColorMode: "categorical",
+	}
+	out := flattenDashboardWidgetColorsTreemap(in)
+	list := out.([]interface{})
+	assert.Len(t, list, 1)
+	m := list[0].(map[string]interface{})
+	assert.Equal(t, "categorical", m["group_color_mode"])
+}
+
+// TestFlattenDashboardWidgetColorsTreemap_PreservesBaseFields verifies that the treemap flatten
+// delegates to the base colors flatten correctly, so base fields (color, series_overrides,
+// color_palette) are not silently dropped when group_color_mode is also set.
+func TestFlattenDashboardWidgetColorsTreemap_PreservesBaseFields(t *testing.T) {
+	in := &dashboards.DashboardWidgetColors{
+		Color:          "#aabbcc",
+		ColorPalette:   "sequentialBlue",
+		GroupColorMode: "sequential",
+		SeriesOverrides: []dashboards.DashboardWidgetColorOverrides{
+			{SeriesName: "s1", Color: "#111111"},
+		},
+	}
+	out := flattenDashboardWidgetColorsTreemap(in)
+	list := out.([]interface{})
+	assert.Len(t, list, 1)
+	m := list[0].(map[string]interface{})
+	assert.Equal(t, "#aabbcc", m["color"])
+	assert.Equal(t, "sequentialBlue", m["color_palette"])
+	assert.Equal(t, "sequential", m["group_color_mode"])
+	overrides := m["series_overrides"].([]interface{})
+	assert.Len(t, overrides, 1)
+	assert.Equal(t, "s1", overrides[0].(map[string]interface{})["series_name"])
+}
+
+// TestExpandDashboardWidgetColorsTreemapInput_RoundTrip verifies expand picks up
+// group_color_mode alongside the base fields (color, series_overrides, color_palette).
+func TestExpandDashboardWidgetColorsTreemapInput_RoundTrip(t *testing.T) {
+	w := map[string]interface{}{
+		"colors": []interface{}{
+			map[string]interface{}{
+				"color":            "#ffffff",
+				"color_palette":    "dynamic",
+				"group_color_mode": "categorical",
+				"series_overrides": []interface{}{
+					map[string]interface{}{"series_name": "Alpha", "color": "#ff0000"},
+				},
+			},
+		},
+	}
+	cfg := expandDashboardWidgetColorsTreemapInput(w, dashboards.RawConfiguration{})
+	assert.NotNil(t, cfg.Colors)
+	assert.Equal(t, "#ffffff", cfg.Colors.Color)
+	assert.Equal(t, "dynamic", cfg.Colors.ColorPalette)
+	assert.Equal(t, "categorical", cfg.Colors.GroupColorMode)
+	assert.Len(t, cfg.Colors.SeriesOverrides, 1)
+	assert.Equal(t, "Alpha", cfg.Colors.SeriesOverrides[0].SeriesName)
+}
+
+func TestFlattenDashboardWidget_DescriptionAndLink(t *testing.T) {
+	desc := "my description"
+	linkURL := "https://example.com"
+	dashboard := entities.DashboardWidget{
+		ID:            "widget-1",
+		Title:         "test widget",
+		Description:   desc,
+		Link:          &entities.DashboardWidgetLink{URL: linkURL},
+		Visualization: entities.DashboardWidgetVisualization{ID: "viz.line"},
+		RawConfiguration: []byte(`{
+			"nrqlQueries": [{"accountId":12345,"query":"FROM Transaction SELECT 1 TIMESERIES"}],
+			"platformOptions": {"ignoreTimeRange": false}
+		}`),
+	}
+	widgetType, out := flattenDashboardWidget(&dashboard, "abcde")
+	assert.Equal(t, "widget_line", widgetType)
+	assert.Equal(t, desc, out["description"])
+	assert.Equal(t, linkURL, out["link"])
+}
+
+// TestFlattenDashboardWidgetChartTypes_Empty verifies that an empty ChartTypes struct
+// (non-nil pointer but no series overrides) returns nil, preventing a meaningless block
+// from being written to state and causing drift on the next plan.
+func TestFlattenDashboardWidgetChartTypes_Empty(t *testing.T) {
+	in := &dashboards.DashboardWidgetChartTypes{SeriesOverrides: nil}
+	out := flattenDashboardWidgetChartTypes(in)
+	assert.Nil(t, out)
+}
+
+// TestFlattenDashboardWidget_ChartTypes_Area verifies that chart_types is correctly
+// flattened for widget_area widgets (viz.area visualization).
+func TestFlattenDashboardWidget_ChartTypes_Area(t *testing.T) {
+	widget := entities.DashboardWidget{
+		ID:            "area-1",
+		Title:         "area widget",
+		Visualization: entities.DashboardWidgetVisualization{ID: "viz.area"},
+		RawConfiguration: []byte(`{
+			"nrqlQueries": [{"accountId":12345,"query":"FROM Transaction SELECT count(*) TIMESERIES"}],
+			"chartTypes": {"seriesOverrides": [{"seriesName": "Transaction", "chartType": "line"}]}
+		}`),
+	}
+	widgetType, out := flattenDashboardWidget(&widget, "page-guid-area")
+	assert.Equal(t, "widget_area", widgetType)
+	chartTypes, ok := out["chart_types"]
+	assert.True(t, ok, "chart_types should be present in widget_area flatten output")
+	list := chartTypes.([]interface{})
+	assert.Len(t, list, 1)
+	m := list[0].(map[string]interface{})
+	overrides := m["series_overrides"].([]interface{})
+	assert.Len(t, overrides, 1)
+	first := overrides[0].(map[string]interface{})
+	assert.Equal(t, "Transaction", first["series_name"])
+	assert.Equal(t, "line", first["chart_type"])
+}
+
+// TestFlattenDashboardWidget_ChartTypes_StackedBar verifies that chart_types is correctly
+// flattened for widget_stacked_bar widgets (viz.stacked-bar visualization).
+func TestFlattenDashboardWidget_ChartTypes_StackedBar(t *testing.T) {
+	widget := entities.DashboardWidget{
+		ID:            "stacked-bar-1",
+		Title:         "stacked bar widget",
+		Visualization: entities.DashboardWidgetVisualization{ID: "viz.stacked-bar"},
+		RawConfiguration: []byte(`{
+			"nrqlQueries": [{"accountId":12345,"query":"FROM Transaction SELECT count(*) FACET appName TIMESERIES"}],
+			"chartTypes": {"seriesOverrides": [{"seriesName": "web", "chartType": "area"}, {"seriesName": "non-web", "chartType": "line"}]}
+		}`),
+	}
+	widgetType, out := flattenDashboardWidget(&widget, "page-guid-stackedbar")
+	assert.Equal(t, "widget_stacked_bar", widgetType)
+	chartTypes, ok := out["chart_types"]
+	assert.True(t, ok, "chart_types should be present in widget_stacked_bar flatten output")
+	list := chartTypes.([]interface{})
+	assert.Len(t, list, 1)
+	m := list[0].(map[string]interface{})
+	overrides := m["series_overrides"].([]interface{})
+	assert.Len(t, overrides, 2)
+	first := overrides[0].(map[string]interface{})
+	assert.Equal(t, "web", first["series_name"])
+	assert.Equal(t, "area", first["chart_type"])
+}
+
+// TestFlattenDashboardWidget_ChartTypes_NotPresentOnOtherWidgets verifies that chart_types
+// is NOT written into state for widget types that don't support it (e.g. widget_bar).
+func TestFlattenDashboardWidget_ChartTypes_NotPresentOnOtherWidgets(t *testing.T) {
+	// widget_bar has viz.bar — chart_types is not in its schema; even if the API
+	// somehow returned chartTypes, flatten must not write it (the global section
+	// was the bug; this test guards against regression).
+	widget := entities.DashboardWidget{
+		ID:            "bar-1",
+		Title:         "bar widget",
+		Visualization: entities.DashboardWidgetVisualization{ID: "viz.bar"},
+		RawConfiguration: []byte(`{
+			"nrqlQueries": [{"accountId":12345,"query":"FROM Transaction SELECT count(*) FACET appName"}]
+		}`),
+	}
+	widgetType, out := flattenDashboardWidget(&widget, "page-guid-bar")
+	assert.Equal(t, "widget_bar", widgetType)
+	_, chartTypesPresent := out["chart_types"]
+	assert.False(t, chartTypesPresent, "chart_types must not be set on widget_bar")
+	_, hiddenColumnsPresent := out["hidden_columns"]
+	assert.False(t, hiddenColumnsPresent, "hidden_columns must not be set on widget_bar")
+}
+
+// TestFlattenDashboardWidget_HiddenColumns_Table verifies that hidden_columns is correctly
+// flattened for widget_table (viz.table) and NOT for other widget types.
+func TestFlattenDashboardWidget_HiddenColumns_Table(t *testing.T) {
+	widget := entities.DashboardWidget{
+		ID:            "table-1",
+		Title:         "table widget",
+		Visualization: entities.DashboardWidgetVisualization{ID: "viz.table"},
+		RawConfiguration: []byte(`{
+			"nrqlQueries": [{"accountId":12345,"query":"FROM Transaction SELECT appName, duration LIMIT 100"}],
+			"hiddenColumns": [{"columnName": "appName"}, {"columnName": "duration"}]
+		}`),
+	}
+	widgetType, out := flattenDashboardWidget(&widget, "page-guid-table")
+	assert.Equal(t, "widget_table", widgetType)
+	hidden, ok := out["hidden_columns"]
+	assert.True(t, ok, "hidden_columns should be present in widget_table flatten output")
+	list := hidden.([]interface{})
+	assert.Len(t, list, 2)
+	assert.Equal(t, "appName", list[0].(map[string]interface{})["column_name"])
+	assert.Equal(t, "duration", list[1].(map[string]interface{})["column_name"])
+}
+
+// TestExpandDashboardWidgetChartTypes_Area verifies that expandDashboardWidgetChartTypes
+// correctly reads chart_types from an area widget config map.
+func TestExpandDashboardWidgetChartTypes_Area(t *testing.T) {
+	w := map[string]interface{}{
+		"chart_types": []interface{}{
+			map[string]interface{}{
+				"series_overrides": []interface{}{
+					map[string]interface{}{"series_name": "Series A", "chart_type": "line"},
+				},
+			},
+		},
+	}
+	result := expandDashboardWidgetChartTypes(w, "chart_types")
+	assert.NotNil(t, result)
+	assert.Len(t, result.SeriesOverrides, 1)
+	assert.Equal(t, "Series A", result.SeriesOverrides[0].SeriesName)
+	assert.Equal(t, "line", result.SeriesOverrides[0].ChartType)
+}
+
+// TestExpandDashboardWidgetChartTypes_StackedBar verifies expand for stacked_bar
+// with multiple series overrides.
+func TestExpandDashboardWidgetChartTypes_StackedBar(t *testing.T) {
+	w := map[string]interface{}{
+		"chart_types": []interface{}{
+			map[string]interface{}{
+				"series_overrides": []interface{}{
+					map[string]interface{}{"series_name": "Alpha", "chart_type": "area"},
+					map[string]interface{}{"series_name": "Beta", "chart_type": "line"},
+				},
+			},
+		},
+		"unstable_chart_types": []interface{}{},
+	}
+	result := expandDashboardWidgetChartTypes(w, "chart_types")
+	assert.NotNil(t, result)
+	assert.Len(t, result.SeriesOverrides, 2)
+	assert.Equal(t, "Alpha", result.SeriesOverrides[0].SeriesName)
+
+	// unstable_chart_types absent/empty should return nil
+	resultUnstable := expandDashboardWidgetChartTypes(w, "unstable_chart_types")
+	assert.Nil(t, resultUnstable)
+}
+
+// TestFlattenDashboardWidget_YAxisLeftScale_LineOnly verifies that y_axis_left_scale
+// is only written into state for viz.line and not for other widget types.
+func TestFlattenDashboardWidget_YAxisLeftScale_LineOnly(t *testing.T) {
+	// For viz.line, y_axis_left_scale should be present when the API returns it.
+	lineWidget := entities.DashboardWidget{
+		ID:            "line-1",
+		Title:         "line widget",
+		Visualization: entities.DashboardWidgetVisualization{ID: "viz.line"},
+		RawConfiguration: []byte(`{
+			"nrqlQueries": [{"accountId":12345,"query":"FROM Transaction SELECT count(*) TIMESERIES"}],
+			"yAxisLeft": {"scale": "logarithmic"}
+		}`),
+	}
+	_, lineOut := flattenDashboardWidget(&lineWidget, "page-guid-line")
+	assert.Equal(t, "logarithmic", lineOut["y_axis_left_scale"], "y_axis_left_scale should be present for viz.line")
+
+	// For viz.area, y_axis_left_scale must NOT be in the output map (the attribute
+	// is not in widget_area's schema; writing it would cause a state schema error).
+	areaWidget := entities.DashboardWidget{
+		ID:            "area-2",
+		Title:         "area widget",
+		Visualization: entities.DashboardWidgetVisualization{ID: "viz.area"},
+		RawConfiguration: []byte(`{
+			"nrqlQueries": [{"accountId":12345,"query":"FROM Transaction SELECT count(*) TIMESERIES"}],
+			"yAxisLeft": {"scale": "logarithmic"}
+		}`),
+	}
+	_, areaOut := flattenDashboardWidget(&areaWidget, "page-guid-area2")
+	_, scalePresent := areaOut["y_axis_left_scale"]
+	assert.False(t, scalePresent, "y_axis_left_scale must not be set on widget_area")
 }

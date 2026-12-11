@@ -848,12 +848,15 @@ func testAccCheckNewRelicOneDashboardConfig_PageSimple(pageName string) string {
     name = "` + pageName + `"
 
     widget_bar {
-      title = "foo"
-      row = 4
-      column = 1
+      title        = "foo"
+      row          = 4
+      column       = 1
       refresh_rate = 30000
       nrql_query {
-        query      = "FROM Transaction SELECT count(*) FACET name"
+        query = "FROM Transaction SELECT count(*) FACET name"
+      }
+      colors {
+        color_palette = "consistent"
       }
     }
   }
@@ -1317,6 +1320,8 @@ func testAccCheckNewRelicOneDashboardConfig_PageFullChanged(pageName string, acc
       }
       y_axis_left_zero = true
       y_axis_left_max = 25
+	  y_axis_left_scale = "logarithmic"
+	  description = "Updated line widget"
 	  is_label_visible = true
 	  threshold {
 		from     = 100.1
@@ -1335,6 +1340,30 @@ func testAccCheckNewRelicOneDashboardConfig_PageFullChanged(pageName string, acc
 		y_axis_right_series = ["A", "B"]
 		y_axis_right_min = 0
 		y_axis_right_max = 150
+      }
+
+      chart_styles {
+        line_interpolation = "stepAfter"
+        gradient {
+          enabled = true
+        }
+        line_widths {
+          line_width = 3
+        }
+        point_types {
+          point_type = "circle"
+        }
+      }
+
+      chart_types {
+        series_overrides {
+          series_name = "count(*)"
+          chart_type  = "area"
+        }
+      }
+
+      colors {
+        color_palette = "consistent"
       }
     }
 
@@ -1360,15 +1389,20 @@ func testAccCheckNewRelicOneDashboardConfig_PageFullChanged(pageName string, acc
       row = 13
       column = 1
       nrql_query {
-        query      = "FROM Transaction SELECT average(duration) FACET appName LIMIT 10"
+        query      = "FROM Transaction SELECT average(duration), max(duration) FACET appName LIMIT 10"
       }
 	  threshold {
 		from 		= 100.2
 		to 			= 200.4
 		column_name = "C1"
 		severity 	= "unavailable"
-	  }		
+	  }
       linked_entity_guids = ["MjUyMDUyOHxWSVp8REFTSEJPQVJEfDE2NDYzMDQ"]
+      description = "Updated table widget"
+
+      hidden_columns {
+        column_name = "max(duration)"
+      }
     }
 
     widget_log_table {
@@ -1395,6 +1429,23 @@ func testAccCheckNewRelicOneDashboardConfig_PageFullChanged(pageName string, acc
 		column = 1
 		nrql_query {
 		  query      = "FROM Transaction SELECT average(duration) FACET appName TIMESERIES LIMIT 10"
+		}
+
+		chart_styles {
+		  gradient {
+			enabled = true
+		  }
+		}
+
+		chart_types {
+		  series_overrides {
+			series_name = "Web"
+			chart_type  = "line"
+		  }
+		}
+
+		colors {
+		  color_palette = "dynamic"
 		}
 	}
   }
@@ -1480,11 +1531,13 @@ resource "newrelic_one_dashboard" "tooltip_test" {
     name = "` + dashboardName + `_page"
 
     widget_line {
-      title = "Line widget with tooltip"
-      row = 1
-      column = 1
-      height = 3
-      width = 6
+      title             = "Line widget with tooltip"
+      row               = 1
+      column            = 1
+      height            = 3
+      width             = 6
+      y_axis_left_scale = "linear"
+      description       = "Line with tooltip and chart styles"
 
       nrql_query {
         account_id = ` + accountID + `
@@ -1494,14 +1547,28 @@ resource "newrelic_one_dashboard" "tooltip_test" {
       tooltip {
         mode = "all"
       }
+
+      chart_styles {
+        line_interpolation = "smooth"
+        gradient {
+          enabled = true
+        }
+        point_types {
+          point_type = "circle"
+        }
+      }
+
+      colors {
+        color_palette = "dynamic"
+      }
     }
 
     widget_area {
-      title = "Area widget with tooltip"
-      row = 1
+      title  = "Area widget with tooltip"
+      row    = 1
       column = 7
       height = 3
-      width = 6
+      width  = 6
 
       nrql_query {
         account_id = ` + accountID + `
@@ -1509,25 +1576,44 @@ resource "newrelic_one_dashboard" "tooltip_test" {
       }
 
       tooltip {
-	    mode = "all"
-	  }
+        mode = "all"
+      }
+
+      chart_styles {
+        gradient {
+          enabled = true
+        }
+        point_types {
+          point_type = "diamond"
+        }
+      }
     }
 
     widget_stacked_bar {
-      title = "Bar widget with tooltip"
-      row = 4
+      title  = "Bar widget with tooltip"
+      row    = 4
       column = 1
       height = 3
-      width = 12
+      width  = 12
 
       nrql_query {
         account_id = ` + accountID + `
-        query      = "FROM Transaction SELECT count(*) FACET name"
+        query      = "FROM Transaction SELECT count(*) FACET name TIMESERIES"
       }
 
       tooltip {
-	    mode = "all"
-	  }
+        mode = "all"
+      }
+
+      chart_styles {
+        gradient {
+          enabled = true
+        }
+      }
+
+      colors {
+        color_palette = "consistent"
+      }
     }
   }
 }`
@@ -1544,11 +1630,13 @@ resource "newrelic_one_dashboard" "tooltip_test" {
     name = "` + dashboardName + `_page"
 
     widget_line {
-      title = "Line widget with tooltip"
-      row = 1
-      column = 1
-      height = 3
-      width = 6
+      title             = "Line widget with tooltip"
+      row               = 1
+      column            = 1
+      height            = 3
+      width             = 6
+      y_axis_left_scale = "logarithmic"
+      description       = "Updated line with tooltip"
 
       nrql_query {
         account_id = ` + accountID + `
@@ -1558,14 +1646,31 @@ resource "newrelic_one_dashboard" "tooltip_test" {
       tooltip {
         mode = "single"
       }
+
+      chart_styles {
+        line_interpolation = "stepBefore"
+        gradient {
+          enabled = false
+        }
+        line_widths {
+          line_width = 2
+        }
+        point_types {
+          point_type = "square"
+        }
+      }
+
+      colors {
+        color_palette = "consistent"
+      }
     }
 
     widget_area {
-      title = "Area widget with tooltip"
-      row = 1
+      title  = "Area widget with tooltip"
+      row    = 1
       column = 7
       height = 3
-      width = 6
+      width  = 6
 
       nrql_query {
         account_id = ` + accountID + `
@@ -1575,22 +1680,39 @@ resource "newrelic_one_dashboard" "tooltip_test" {
       tooltip {
         mode = "single"
       }
+
+      chart_styles {
+        line_interpolation = "linear"
+        gradient {
+          enabled = false
+        }
+      }
     }
 
     widget_stacked_bar {
-      title = "Bar widget with tooltip"
-      row = 4
+      title  = "Bar widget with tooltip"
+      row    = 4
       column = 1
       height = 3
-      width = 12
+      width  = 12
 
       nrql_query {
         account_id = ` + accountID + `
-        query      = "FROM Transaction SELECT count(*) FACET name"
+        query      = "FROM Transaction SELECT count(*) FACET name TIMESERIES"
       }
 
       tooltip {
         mode = "single"
+      }
+
+      chart_styles {
+        gradient {
+          enabled = false
+        }
+      }
+
+      colors {
+        color_palette = "dynamic"
       }
     }
   }
@@ -1949,6 +2071,18 @@ EOT
           series_name = "Heap Memory Usage. Max"
         }
       }
+
+      chart_styles {
+        line_interpolation = "linear"
+        gradient {
+          enabled = true
+        }
+        point_types {
+          point_type = "circle"
+        }
+      }
+
+      description = "JVM heap utilization over time"
     }
 	  }
 	}`
@@ -2160,4 +2294,520 @@ resource "newrelic_one_dashboard" "bar" {
   }
 }
 `, dashboardName)
+}
+
+// TestAccNewRelicOneDashboard_WidgetDescriptionAndLink tests the description and link (linkedUrl) fields on widgets.
+func TestAccNewRelicOneDashboard_WidgetDescriptionAndLink(t *testing.T) {
+	rName := fmt.Sprintf("tf-test-%s", acctest.RandString(5))
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicOneDashboardDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_WidgetDescriptionAndLink(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.bar", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.description", "A test line widget"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.link", "https://example.com"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_table.0.description", "A test table widget"),
+				),
+			},
+			{
+				ResourceName:      "newrelic_one_dashboard.bar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// TestAccNewRelicOneDashboard_YAxisScale tests y_axis_left_scale and y_axis_right_scale on line widgets.
+func TestAccNewRelicOneDashboard_YAxisScale(t *testing.T) {
+	rName := fmt.Sprintf("tf-test-%s", acctest.RandString(5))
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicOneDashboardDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_YAxisScale(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.bar", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.y_axis_left_scale", "logarithmic"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.y_axis_right.0.y_axis_right_scale", "linear"),
+				),
+			},
+			{
+				ResourceName:      "newrelic_one_dashboard.bar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// TestAccNewRelicOneDashboard_HiddenColumns tests hidden_columns on widget_table.
+func TestAccNewRelicOneDashboard_HiddenColumns(t *testing.T) {
+	rName := fmt.Sprintf("tf-test-%s", acctest.RandString(5))
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicOneDashboardDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_HiddenColumns(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.bar", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_table.0.hidden_columns.#", "2"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_table.0.hidden_columns.0.column_name", "appName"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_table.0.hidden_columns.1.column_name", "duration"),
+				),
+			},
+			{
+				ResourceName:      "newrelic_one_dashboard.bar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// TestAccNewRelicOneDashboard_ChartTypes tests chart_types and unstable_chart_types (deprecated alias).
+func TestAccNewRelicOneDashboard_ChartTypes(t *testing.T) {
+	rName := fmt.Sprintf("tf-test-%s", acctest.RandString(5))
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicOneDashboardDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_ChartTypes(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.bar", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_types.0.series_overrides.#", "1"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_types.0.series_overrides.0.series_name", "Transaction"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_types.0.series_overrides.0.chart_type", "area"),
+				),
+			},
+			{
+				ResourceName:      "newrelic_one_dashboard.bar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// TestAccNewRelicOneDashboard_LineWidthsAndPointTypes tests chart_styles.line_widths and chart_styles.point_types.
+func TestAccNewRelicOneDashboard_LineWidthsAndPointTypes(t *testing.T) {
+	rName := fmt.Sprintf("tf-test-%s", acctest.RandString(5))
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicOneDashboardDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_LineWidthsAndPointTypes(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.bar", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.line_widths.0.line_width", "2"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.line_widths.0.series_overrides.0.series_name", "series1"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.line_widths.0.series_overrides.0.line_width", "4"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.point_type", "circle"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.series_overrides.0.series_name", "series1"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.series_overrides.0.point_type", "square"),
+				),
+			},
+			{
+				ResourceName:      "newrelic_one_dashboard.bar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// TestAccNewRelicOneDashboard_ColorPalette tests colors.color_palette on widgets.
+func TestAccNewRelicOneDashboard_ColorPalette(t *testing.T) {
+	rName := fmt.Sprintf("tf-test-%s", acctest.RandString(5))
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicOneDashboardDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_ColorPalette(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.bar", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.colors.0.color_palette", "dynamic"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_bar.0.colors.0.color_palette", "sequentialBlue"),
+				),
+			},
+			{
+				ResourceName:      "newrelic_one_dashboard.bar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// TestAccNewRelicOneDashboard_HiddenOnVariablesBar tests hidden_on_variables_bar in variable options.
+func TestAccNewRelicOneDashboard_HiddenOnVariablesBar(t *testing.T) {
+	rName := fmt.Sprintf("tf-test-%s", acctest.RandString(5))
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicOneDashboardDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_HiddenOnVariablesBar(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.bar", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "variable.0.options.0.hidden_on_variables_bar", "true"),
+				),
+			},
+			{
+				ResourceName:      "newrelic_one_dashboard.bar",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"variable.0.options",
+				},
+			},
+		},
+	})
+}
+
+// TestAccNewRelicOneDashboard_Treemap tests widget_treemap with group_color_mode.
+func TestAccNewRelicOneDashboard_Treemap(t *testing.T) {
+	rName := fmt.Sprintf("tf-test-%s", acctest.RandString(5))
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicOneDashboardDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_Treemap(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.bar", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_treemap.0.title", "treemap widget"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_treemap.0.colors.0.group_color_mode", "categorical"),
+				),
+			},
+			{
+				ResourceName:      "newrelic_one_dashboard.bar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccCheckNewRelicOneDashboardConfig_WidgetDescriptionAndLink(dashboardName string, accountID string) string {
+	return fmt.Sprintf(`
+resource "newrelic_one_dashboard" "bar" {
+  name        = "%[1]s"
+  permissions = "private"
+
+  page {
+    name = "%[1]s"
+
+    widget_line {
+      title       = "line widget"
+      row         = 1
+      column      = 1
+      width       = 6
+      height      = 3
+      description = "A test line widget"
+      link        = "https://example.com"
+
+      nrql_query {
+        account_id = %[2]s
+        query      = "FROM Transaction SELECT 1 TIMESERIES"
+      }
+    }
+
+    widget_table {
+      title       = "table widget"
+      row         = 1
+      column      = 7
+      width       = 6
+      height      = 3
+      description = "A test table widget"
+
+      nrql_query {
+        account_id = %[2]s
+        query      = "FROM Transaction SELECT average(duration) FACET appName"
+      }
+    }
+  }
+}
+`, dashboardName, accountID)
+}
+
+func testAccCheckNewRelicOneDashboardConfig_YAxisScale(dashboardName string, accountID string) string {
+	return fmt.Sprintf(`
+resource "newrelic_one_dashboard" "bar" {
+  name        = "%[1]s"
+  permissions = "private"
+
+  page {
+    name = "%[1]s"
+
+    widget_line {
+      title              = "line widget"
+      row                = 1
+      column             = 1
+      width              = 12
+      height             = 3
+      y_axis_left_scale  = "logarithmic"
+
+      y_axis_right {
+        y_axis_right_zero   = false
+        y_axis_right_series = ["series1"]
+        y_axis_right_scale  = "linear"
+      }
+
+      nrql_query {
+        account_id = %[2]s
+        query      = "FROM Transaction SELECT 1 TIMESERIES"
+      }
+    }
+  }
+}
+`, dashboardName, accountID)
+}
+
+func testAccCheckNewRelicOneDashboardConfig_HiddenColumns(dashboardName string, accountID string) string {
+	return fmt.Sprintf(`
+resource "newrelic_one_dashboard" "bar" {
+  name        = "%[1]s"
+  permissions = "private"
+
+  page {
+    name = "%[1]s"
+
+    widget_table {
+      title  = "table widget"
+      row    = 1
+      column = 1
+      width  = 12
+      height = 3
+
+      nrql_query {
+        account_id = %[2]s
+        query      = "FROM Transaction SELECT average(duration) FACET appName"
+      }
+
+      hidden_columns {
+        column_name = "appName"
+      }
+
+      hidden_columns {
+        column_name = "duration"
+      }
+    }
+  }
+}
+`, dashboardName, accountID)
+}
+
+func testAccCheckNewRelicOneDashboardConfig_ChartTypes(dashboardName string, accountID string) string {
+	return fmt.Sprintf(`
+resource "newrelic_one_dashboard" "bar" {
+  name        = "%[1]s"
+  permissions = "private"
+
+  page {
+    name = "%[1]s"
+
+    widget_line {
+      title  = "line widget"
+      row    = 1
+      column = 1
+      width  = 12
+      height = 3
+
+      nrql_query {
+        account_id = %[2]s
+        query      = "FROM Transaction SELECT 1 TIMESERIES"
+      }
+
+      chart_types {
+        series_overrides {
+          series_name = "Transaction"
+          chart_type  = "area"
+        }
+      }
+    }
+  }
+}
+`, dashboardName, accountID)
+}
+
+func testAccCheckNewRelicOneDashboardConfig_LineWidthsAndPointTypes(dashboardName string, accountID string) string {
+	return fmt.Sprintf(`
+resource "newrelic_one_dashboard" "bar" {
+  name        = "%[1]s"
+  permissions = "private"
+
+  page {
+    name = "%[1]s"
+
+    widget_line {
+      title  = "line widget"
+      row    = 1
+      column = 1
+      width  = 12
+      height = 3
+
+      nrql_query {
+        account_id = %[2]s
+        query      = "FROM Transaction SELECT 1 TIMESERIES"
+      }
+
+      chart_styles {
+        line_interpolation = "linear"
+
+        line_widths {
+          line_width = 2
+          series_overrides {
+            series_name = "series1"
+            line_width  = 4
+          }
+        }
+
+        point_types {
+          point_type = "circle"
+          series_overrides {
+            series_name = "series1"
+            point_type  = "square"
+          }
+        }
+      }
+    }
+  }
+}
+`, dashboardName, accountID)
+}
+
+func testAccCheckNewRelicOneDashboardConfig_ColorPalette(dashboardName string, accountID string) string {
+	return fmt.Sprintf(`
+resource "newrelic_one_dashboard" "bar" {
+  name        = "%[1]s"
+  permissions = "private"
+
+  page {
+    name = "%[1]s"
+
+    widget_line {
+      title  = "line widget"
+      row    = 1
+      column = 1
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = %[2]s
+        query      = "FROM Transaction SELECT 1 TIMESERIES"
+      }
+
+      colors {
+        color_palette = "dynamic"
+      }
+    }
+
+    widget_bar {
+      title  = "bar widget"
+      row    = 1
+      column = 7
+      width  = 6
+      height = 3
+
+      nrql_query {
+        account_id = %[2]s
+        query      = "FROM Transaction SELECT count(*) FACET appName"
+      }
+
+      colors {
+        color_palette = "sequentialBlue"
+      }
+    }
+  }
+}
+`, dashboardName, accountID)
+}
+
+func testAccCheckNewRelicOneDashboardConfig_HiddenOnVariablesBar(dashboardName string, accountID string) string {
+	return fmt.Sprintf(`
+resource "newrelic_one_dashboard" "bar" {
+  name        = "%[1]s"
+  permissions = "private"
+
+  page {
+    name = "%[1]s"
+
+    widget_line {
+      title  = "line widget"
+      row    = 1
+      column = 1
+      width  = 12
+      height = 3
+
+      nrql_query {
+        account_id = %[2]s
+        query      = "FROM Transaction SELECT 1 TIMESERIES"
+      }
+    }
+  }
+
+  variable {
+    name                 = "env"
+    title                = "Environment"
+    type                 = "enum"
+    replacement_strategy = "default"
+
+    item {
+      title = "Production"
+      value = "production"
+    }
+
+    options {
+      hidden_on_variables_bar = true
+    }
+  }
+}
+`, dashboardName, accountID)
+}
+
+func testAccCheckNewRelicOneDashboardConfig_Treemap(dashboardName string, accountID string) string {
+	return fmt.Sprintf(`
+resource "newrelic_one_dashboard" "bar" {
+  name        = "%[1]s"
+  permissions = "private"
+
+  page {
+    name = "%[1]s"
+
+    widget_treemap {
+      title  = "treemap widget"
+      row    = 1
+      column = 1
+      width  = 12
+      height = 3
+
+      nrql_query {
+        account_id = %[2]s
+        query      = "FROM Transaction SELECT count(*) FACET appName"
+      }
+
+      colors {
+        group_color_mode = "categorical"
+      }
+    }
+  }
+}
+`, dashboardName, accountID)
 }
