@@ -74,3 +74,6 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/sourcemap.v1 v1.0.5 // indirect
 )
+
+// TODO: remove before merging — depends on https://github.com/newrelic/newrelic-client-go/pull/XXXX
+replace github.com/newrelic/newrelic-client-go/v2 => /Users/pnandula/myWork/src/github.com/newrelic-client-go
