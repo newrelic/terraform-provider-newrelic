@@ -91,6 +91,12 @@ data_source_newrelic_notifications_destination.go:
 data_source_newrelic_notifications_destination_test.go:
   test: true
   product_mapping: WORKFLOW_INTEGRATIONS
+data_source_newrelic_nrql_alert_condition_template.go:
+  test: false
+  product_mapping: ALERTS
+data_source_newrelic_nrql_alert_condition_template_unit_test.go:
+  test: true
+  product_mapping: ALERTS
 data_source_newrelic_obfuscation_expression.go:
   test: false
   product_mapping: LOGGING_INTEGRATIONS
@@ -684,6 +690,12 @@ structures_newrelic_notifications_destination_test.go:
   product_mapping: WORKFLOW_INTEGRATIONS
 structures_newrelic_nrql_alert_condition.go:
   test: false
+  product_mapping: ALERTS
+structures_newrelic_nrql_alert_condition_template.go:
+  test: false
+  product_mapping: ALERTS
+structures_newrelic_nrql_alert_condition_template_unit_test.go:
+  test: true
   product_mapping: ALERTS
 structures_newrelic_nrql_alert_condition_test.go:
   test: true

@@ -10,6 +10,8 @@ description: |-
 
 Use this resource to create and manage NRQL alert conditions in New Relic.
 
+A condition is either configured in full, as in the examples below, or created from a [Smart Alerts](https://docs.newrelic.com/docs/alerts/smart-alerts/) condition template, which supplies most of its configuration. A condition from a template takes a `template` block and may set only some of the arguments: see [Conditions from a Template](#conditions-from-a-template).
+
 -> **IMPORTANT!** Version 2.0.0 of the New Relic Terraform Provider introduces some [additional requirements](/providers/newrelic/newrelic/latest/docs/guides/migration_guide_v2) for configuring the provider.
 <br><br>
 Before upgrading to version 2.0.0 or later, it is recommended to upgrade to the most recent 1.x version of the provider and ensure that your environment successfully runs `terraform plan` without unexpected changes.
@@ -75,16 +77,16 @@ The following arguments are supported:
 - `title_template` - (Optional) The custom title to be used when incidents are opened by the condition. Setting this field will override the default title. Must be [Handlebars](https://handlebarsjs.com/) format.
 - `target_entity` - (Optional) BETA PREVIEW: The GUID of the entity explicitly targeted by the condition. Issues triggered by this condition will affect the health status of this entity instead of having the affected entity detected automatically. The entity's account ID must be either `account_id` or `nrql.data_account_id`.
 - `policy_id` - (Required) The ID of the policy where this condition should be used.
-- `name` - (Required) The title of the condition.
+- `name` - (Required without a `template`) The title of the condition.
 - `type` - (Optional) The type of the condition. Valid values are `static`, `baseline`, or `outlier`. Defaults to `static`.
 <small>\***Note**: **BETA PREVIEW: the `outlier` field is in limited release and only enabled for preview on a per-account basis.**</small>
 
 - `runbook_url` - (Optional) Runbook URL to display in notifications.
 - `enabled` - (Optional) Whether to enable the alert condition. Valid values are `true` and `false`. Defaults to `true`.
-- `nrql` - (Required) A NRQL query. See [NRQL](#nrql) below for details.
+- `nrql` - (Required without a `template`) A NRQL query. See [NRQL](#nrql) below for details.
 - `term` - (Optional) **DEPRECATED** Use `critical`, and `warning` instead. A list of terms for this condition. See [Terms](#terms) below for details.
-- `critical` - A list containing the `critical` threshold values. At least one `critical` or `warning` threshold must be defined. See [Terms](#terms) below for details.
-- `warning` - A list containing the `warning` threshold values. At least one `critical` or `warning` threshold must be defined. See [Terms](#terms) below for details.
+- `critical` - A list containing the `critical` threshold values. Without a `template`, at least one `critical` or `warning` threshold must be defined. See [Terms](#terms) below for details.
+- `warning` - A list containing the `warning` threshold values. Without a `template`, at least one `critical` or `warning` threshold must be defined. See [Terms](#terms) below for details.
 - `violation_time_limit` - (Optional) **DEPRECATED:** Use `violation_time_limit_seconds` instead. Sets a time limit, in hours, that will automatically force-close a long-lasting incident after the time limit you select. Possible values are `ONE_HOUR`, `TWO_HOURS`, `FOUR_HOURS`, `EIGHT_HOURS`, `TWELVE_HOURS`, `TWENTY_FOUR_HOURS`, `THIRTY_DAYS` (case insensitive).<br>
 <small>\***Note**: One of `violation_time_limit` _or_ `violation_time_limit_seconds` must be set, but not both.</small>
 
@@ -105,6 +107,7 @@ The following arguments are supported:
 - `slide_by` - (Optional) Gathers data in overlapping time windows to smooth the chart line, making it easier to spot trends. The `slide_by` value is specified in seconds and must be smaller than and a factor of the `aggregation_window`.
 - `signal_seasonality` - (Optional) Seasonality under which a condition's signal(s) are evaluated. Only available for baseline conditions. Valid values are: `NEW_RELIC_CALCULATION`, `HOURLY`, `DAILY`, `WEEKLY`, or `NONE`. To have New Relic calculate seasonality automatically, set to `NEW_RELIC_CALCULATION`. To turn off seasonality completely, set to `NONE`.
 - `outlier_configuration` - (Optional) **BETA PREVIEW:** The configuration block for `outlier` NRQL alert conditions. See [Outlier Configuration](#outlier-configuration) below for details.
+- `template` - (Optional) **BETA PREVIEW: the `template` field is in limited release and only enabled for preview on a per-account basis.** The [Smart Alerts](https://docs.newrelic.com/docs/alerts/smart-alerts/) condition template to create the condition from. See [Conditions from a Template](#conditions-from-a-template) below for details.
 
 ## NRQL
 
@@ -117,15 +120,15 @@ The `nrql` block supports the following arguments:
 
 ## Terms
 
-~> **NOTE:** The direct use of the `term` has been deprecated, and users should use `critical` and `warning` instead.  What follows now applies to the named priority attributes for `critical` and `warning`, but for those attributes the priority is not allowed. At least one `critical` or `warning` term must be defined.
+~> **NOTE:** The direct use of the `term` has been deprecated, and users should use `critical` and `warning` instead.  What follows now applies to the named priority attributes for `critical` and `warning`, but for those attributes the priority is not allowed. Without a `template`, at least one `critical` or `warning` term must be defined.
 
-NRQL alert conditions support up to two terms. At least one `term` must have `priority` set to `critical` and the second optional `term` must have `priority` set to `warning`.
+NRQL alert conditions support up to two terms. Without a `template`, at least one `term` must have `priority` set to `critical` and the second optional `term` must have `priority` set to `warning`.
 
 The `term` block supports the following arguments:
 
 - `operator` - (Optional) Valid values are `above`, `above_or_equals`, `below`, `below_or_equals`, `equals`, or `not_equals` (case insensitive). Defaults to `equals`. Note that when using a `type` of `baseline`, the only valid option here is `above`.
 - `priority` - (Optional) `critical` or `warning`. Defaults to `critical`.
-- `threshold` - (Required) The value which will trigger an incident.
+- `threshold` - (Required without a `template`) The value which will trigger an incident.
 <br>For _baseline_ NRQL alert conditions, the value must be in the range [1, 1000]. The value is the number of standard deviations from the baseline that the metric must exceed in order to create an incident.
 - `threshold_duration` - (Optional) The duration, in seconds, that the threshold must violate in order to create an incident. Value must be a multiple of the `aggregation_window` (which has a default of 60 seconds).
 <br>For _baseline_ NRQL alert conditions, the value must be within 120-86400 seconds (inclusive).
@@ -137,10 +140,12 @@ The `term` block supports the following arguments:
 - `prediction` - (Optional) **BETA PREVIEW: the `prediction` field is in limited release and only enabled for preview on a per-account basis.** Use `prediction` to open alerts when your static threshold is predicted to be reached in the future. The `prediction` field is only available for _static_ NRQL alert conditions. See [Prediction](#prediction) below for details.
 - `disable_health_status_reporting` - (Optional) `true` or `false`. Defaults to `false` when field not included in TF config. Violations will not change system health status for this term.
 - `disable_event_creation` - (Optional) **BETA PREVIEW: the `disable_event_creation` field is in limited release and only enabled for preview on a per-account basis.** `true` or `false`. Defaults to `false` when field not included in TF config. When set to `true`, violations will not create events.
+- `threshold_generation` - (Optional) **BETA PREVIEW: the `threshold_generation` field is in limited release and only enabled for preview on a per-account basis.** Changes to how the term's thresholds are generated. See [Threshold Generation](#threshold-generation) below for details.
+- `user_defined_threshold` - (Optional) **BETA PREVIEW: the `user_defined_threshold` field is in limited release and only enabled for preview on a per-account basis.** A threshold for chosen signals, in place of a generated one. Can be repeated. See [User-Defined Thresholds](#user-defined-thresholds) below for details.
 
-~> **NOTE:** When a `critical` or `warning` block is added to this resource, using either `duration` or `threshold_duration` (one of the two) is mandatory. Both of these should not be specified.
+~> **NOTE:** Without a `template`, when a `critical` or `warning` block is added to this resource, using either `duration` or `threshold_duration` (one of the two) is mandatory. Both of these should not be specified.
 
-~> **NOTE:** When a `critical` or `warning` block is added to this resource, using either `time_function` or `threshold_occurrences` (one of the two) is mandatory. Both of these should not be specified.
+~> **NOTE:** Without a `template`, when a `critical` or `warning` block is added to this resource, using either `time_function` or `threshold_occurrences` (one of the two) is mandatory. Both of these should not be specified.
 
 ### Prediction
 
@@ -152,6 +157,40 @@ The `prediction` block supports the following arguments:
 
 - `predict_by` - (Optional) The duration, in seconds, that the prediction should look into the future. Default is 3600 seconds (1 hour).
 - `prefer_prediction_violation` - (Optional) If a prediction incident is open when a term's static threshold is breached by the actual signal, default behavior is to close the prediction incident and open a static incident. Setting `prefer_prediction_violation` to `true` overrides this behavior leaving the prediction incident open and preventing a static incident from opening. Default is false.
+
+### Threshold Generation
+
+~> **BETA PREVIEW:** The `threshold_generation` block is in limited release and only enabled for preview on a per-account basis.
+
+~> **NOTE:** The `threshold_generation` block is only available for conditions with a `template`. See [Conditions from a Template](#conditions-from-a-template) below.
+
+A condition created from a template generates its thresholds when it's created, one for each signal, or for each group of signals with a `threshold_scope`. The `threshold_generation` block changes how. Each argument it leaves out keeps the template term's value.
+
+The `threshold_generation` block supports the following arguments:
+
+- `multiplier` - (Optional) Multiplies each generated threshold by 1.2 to the power of `multiplier`: `1` multiplies them by 1.2, `-1` divides them by 1.2, and `0` leaves them unchanged.
+- `min_value` - (Optional) The lowest threshold generation may produce.
+- `max_value` - (Optional) The highest threshold generation may produce.
+- `threshold_scope` - (Optional) A list of attributes to group signals by, with one threshold generated for each group. Each must be a `FACET` attribute of the condition's query.
+
+### User-Defined Thresholds
+
+~> **BETA PREVIEW:** The `user_defined_threshold` block is in limited release and only enabled for preview on a per-account basis.
+
+~> **NOTE:** The `user_defined_threshold` block is only available for conditions with a `template`. See [Conditions from a Template](#conditions-from-a-template) below.
+
+A `user_defined_threshold` sets the threshold for the signals matching its facets, in place of a generated one. A term's `user_defined_threshold` blocks replace the template term's user-defined thresholds. Leave them all out to keep the template's.
+
+The `user_defined_threshold` block supports the following arguments:
+
+- `threshold` - (Required) The value which will trigger an alert event.
+- `facet` - (Required) The facet values of the signals the threshold applies to. Can be repeated. Each `facet` supports:
+  - `name` - (Required) The name of a `FACET` attribute of the condition's query.
+  - `value` - (Optional) The attribute's value. Leave it out to match signals that have no value for the attribute.
+
+The `facet` blocks must name every `FACET` attribute of the condition's query. With a `threshold_scope`, they must name exactly the `threshold_scope` attributes instead.
+
+~> **NOTE:** Drift detection isn't currently supported for the `threshold_generation` and `user_defined_threshold` blocks. Terraform keeps the values it last applied: a change made outside Terraform, for example in the New Relic UI, doesn't show in `terraform plan`, and `terraform apply` doesn't revert it.
 
 ## Attributes Reference
 
@@ -177,8 +216,78 @@ The `outlier_configuration` block supports the following nested block:
 Notes:
 - Currently only `dbscan` is supported.
 
+## Conditions from a Template
+
+~> **BETA PREVIEW:** Creating conditions from templates is in limited release and only enabled for preview on a per-account basis.
+
+A condition with a `template` block is created from a [Smart Alerts](https://docs.newrelic.com/docs/alerts/smart-alerts/) condition template. Look templates up with the [`newrelic_nrql_alert_condition_template`](/providers/newrelic/newrelic/latest/docs/data-sources/nrql_alert_condition_template) data source. Each argument the configuration leaves out comes from the template, so a condition can set as little as its `policy_id` and `template`.
+
+The `template` block supports the following arguments:
+
+- `id` - (Required) The template's ID.
+- `version` - (Required) The template's version.
+
+A condition with a `template` may set only these arguments, and `terraform plan` reports an error for any other:
+
+- `account_id`, `policy_id`, `name`, `description`, `title_template` and `aggregation_window`.
+- `nrql.query`. It may only add conditions to the `WHERE` clause of the template's query and attributes to its `FACET` clause. The data source doesn't return the template's query: to start from it, for example to add a filter or an attribute for a `threshold_scope`, copy it from the condition's setup in the Smart Alerts UI.
+- `critical` and `warning`, with only `threshold_duration`, `threshold_generation` and `user_defined_threshold`. A `critical` or `warning` block changes the template's term with that priority, so the template must have one: otherwise `terraform apply` fails. Templates currently have only a `critical` term. A block the configuration leaves out keeps the template's term.
+
+Generating the thresholds can take several minutes, and `terraform apply` waits up to 10 minutes for the condition to be created. If it isn't, the apply fails with the reason, and no condition is created.
+
+~> **NOTE:** A condition with a `template` can't be updated in place: any change to its configuration, including a new template `version`, replaces the condition, and generates its thresholds again.
+
+~> **NOTE:** Adding a `template` block to an existing condition, or removing it, replaces the condition. Without a `template`, the configuration must set everything the template supplied, such as `name`, `nrql` and each term's `threshold`.
+
+~> **NOTE:** Removing an argument from the configuration of a condition with a `template` doesn't change the condition: it keeps the value last applied. To go back to the template's values, replace the condition, e.g. with `terraform apply -replace`.
+
+```hcl
+data "newrelic_nrql_alert_condition_template" "response_time" {
+  standard_key  = "response_time"
+  entity_domain = "APM"
+  entity_type   = "APPLICATION"
+  key           = "new_relic"
+}
+
+resource "newrelic_alert_policy" "foo" {
+  name = "foo"
+}
+
+resource "newrelic_nrql_alert_condition" "response_time" {
+  policy_id      = newrelic_alert_policy.foo.id
+  description    = "Alert when transactions are taking too long"
+  title_template = "Response time is high: {{conditionName}}"
+
+  template {
+    id      = data.newrelic_nrql_alert_condition_template.response_time.id
+    version = data.newrelic_nrql_alert_condition_template.response_time.version
+  }
+
+  critical {
+    threshold_duration = 600
+
+    threshold_generation {
+      multiplier = 1
+      min_value  = 0
+    }
+
+    user_defined_threshold {
+      threshold = 15000
+
+      facet {
+        name  = "entityName"
+        value = "Checkout Service"
+      }
+    }
+  }
+}
+```
+
 ## Additional Examples
 
+##### Created from a template
+
+See [Conditions from a Template](#conditions-from-a-template).
 
 ##### Type: `baseline`
 
@@ -287,6 +396,8 @@ $ terraform import newrelic_nrql_alert_condition.foo 538291:6789035:static
 ~> **NOTE:** The value of `conditionType` in the import composite ID must be a valid condition type - `static` or `baseline`. Also note that deprecated arguments will *not* be set when importing.
 
 Users can find the actual values for `policy_id` and `condition_id` from the New Relic One UI under respective policy and condition.
+
+~> **NOTE:** Importing a condition created from a template doesn't set its `template` block, or its `threshold_generation` and `user_defined_threshold` blocks. A configuration with a `template` then replaces the imported condition.
 
 
 ## Tags
