@@ -193,7 +193,14 @@ widget_area {
 
   nrql_query {
     account_id = YOUR_ACCOUNT_ID
-    query      = "FROM SystemSample SELECT average(memoryUsedBytes) / 1e9 AS 'Used GB' TIMESERIES SINCE 1 hour ago"
+    query      = "FROM SystemSample SELECT average(memoryUsedBytes) / 1e9 AS 'Used GB', average(memoryFreeBytes) / 1e9 AS 'Free GB' TIMESERIES SINCE 1 hour ago"
+  }
+
+  chart_types {
+    series_overrides {
+      series_name = "Free GB"
+      chart_type  = "line"
+    }
   }
 
   chart_styles {
@@ -231,6 +238,9 @@ widget_bar {
     query      = "FROM Transaction SELECT average(duration) FACET name LIMIT 10 SINCE 1 hour ago"
   }
 
+  # Clicking a bar filters all other widgets on this dashboard page
+  filter_current_dashboard = true
+
   colors {
     color_palette = "dynamic"
     series_overrides {
@@ -258,11 +268,12 @@ Displays a single aggregated metric value prominently with optional critical/war
 
 ```hcl
 widget_billboard {
-  title  = "Error Rate"
-  row    = 1
-  column = 1
-  width  = 4
-  height = 3
+  title       = "Error Rate"
+  description = "Percentage of requests resulting in an error over the last 30 minutes"
+  row         = 1
+  column      = 1
+  width       = 4
+  height      = 3
 
   nrql_query {
     account_id = YOUR_ACCOUNT_ID
@@ -372,6 +383,10 @@ widget_heatmap {
     query      = "FROM Transaction SELECT histogram(duration, buckets: 20, width: 0.1) FACET appName SINCE 1 hour ago"
   }
 
+  # Explicit drill-down: use linked_entity_guids for heatmap (filter_current_dashboard
+  # is accepted but auto-linking is not processed for this widget type)
+  linked_entity_guids = [newrelic_one_dashboard.detail_dashboard.guid]
+
   colors { color_palette = "sequentialBlue" }
 }
 ```
@@ -450,11 +465,13 @@ The most feature-rich widget. Displays time-series data as line charts with full
 
 ```hcl
 widget_line {
-  title  = "Transaction Duration & Error Rate"
-  row    = 1
-  column = 1
-  width  = 8
-  height = 4
+  title       = "Transaction Duration & Error Rate"
+  description = "P50 latency and error rate over the last hour"
+  link        = "https://one.newrelic.com/apm"
+  row         = 1
+  column      = 1
+  width       = 8
+  height      = 4
 
   nrql_query {
     account_id = YOUR_ACCOUNT_ID
@@ -513,6 +530,13 @@ widget_line {
     }
   }
 
+  chart_types {
+    series_overrides {
+      series_name = "Error %"
+      chart_type  = "area"
+    }
+  }
+
   tooltip { mode = "all" }
 
   units {
@@ -556,7 +580,7 @@ Renders static Markdown content. Does not support `nrql_query`. Use for dashboar
 |-----------|----------|-------------|
 | `text` | **Yes** | Markdown source content to render. NRQL queries are not supported in this widget type. |
 
--> **NOTE:** `widget_markdown` does not accept `nrql_query`. All query-related common attributes (`facet_show_other_series`, `legend_enabled`, `null_values`, `units`, `colors`, `tooltip`, `chart_styles`) are accepted by the schema but have no effect on this widget type.
+-> **NOTE:** `widget_markdown` does not accept `nrql_query`. Positional attributes (`title`, `row`, `column`, `width`, `height`) and metadata attributes (`description`, `link`) work normally. All query-related attributes (`facet_show_other_series`, `legend_enabled`, `null_values`, `units`, `colors`, `tooltip`, `chart_styles`) are accepted by the schema but have no effect on this widget type.
 
 ```hcl
 widget_markdown {
@@ -603,6 +627,8 @@ widget_pie {
     query      = "FROM Transaction SELECT count(*) FACET appName SINCE 1 hour ago"
   }
 
+  filter_current_dashboard = true
+
   chart_styles {
     gradient { enabled = true }
   }
@@ -634,7 +660,14 @@ widget_stacked_bar {
 
   nrql_query {
     account_id = YOUR_ACCOUNT_ID
-    query      = "FROM Transaction SELECT count(*) FACET request.method TIMESERIES SINCE 1 hour ago"
+    query      = "FROM Transaction SELECT count(*) AS 'Requests', average(duration) AS 'Avg Duration' FACET request.method TIMESERIES SINCE 1 hour ago"
+  }
+
+  chart_types {
+    series_overrides {
+      series_name = "Avg Duration"
+      chart_type  = "line"
+    }
   }
 
   chart_styles {
@@ -672,6 +705,9 @@ widget_table {
     account_id = YOUR_ACCOUNT_ID
     query      = "FROM Transaction SELECT average(duration) AS 'Avg Duration', max(duration) AS 'Max Duration', count(*) AS 'Count', appName FACET name SINCE 1 hour ago LIMIT 50"
   }
+
+  # Clicking a row filters all other widgets on this dashboard page by that transaction name
+  filter_current_dashboard = true
 
   initial_sorting {
     name      = "Avg Duration"
@@ -936,6 +972,15 @@ Controls how null data points are rendered in charts.
 | `null_value` | No | Global null handling. Valid values: `default`, `remove`, `preserve`, `zero`. |
 | `series_overrides` | No | Per-series overrides. Each block has `null_value` and `series_name`. |
 
+**`null_value` values:**
+
+| Value | Behavior |
+|-------|----------|
+| `default` | Use the chart's default null handling (platform decides). |
+| `remove` | Remove null data points from the chart entirely (gap in line). |
+| `preserve` | Show null points as a distinct "null" marker. |
+| `zero` | Treat null values as `0` (fills gaps with zero). |
+
 ```hcl
 null_values {
   null_value = "zero"
@@ -952,15 +997,39 @@ Customizes the unit label on the Y axis and per series.
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `unit` | No | Global unit label (e.g., `"ms"`, `"%"`, `"GB"`). |
+| `unit` | No | Global unit label. Any string is accepted; common values listed below. |
 | `series_overrides` | No | Per-series unit overrides. Each block has `unit` and `series_name`. |
+
+**Common `unit` values:**
+
+| Value | Rendered as |
+|-------|-------------|
+| `APDEX` | Apdex score |
+| `BITS` | bits |
+| `BITS_PER_SECOND` | bits/s |
+| `BYTES` | bytes |
+| `BYTES_PER_SECOND` | bytes/s |
+| `CELSIUS` | °C |
+| `COUNT` | count |
+| `HERTZ` | Hz |
+| `MESSAGES_PER_SECOND` | msgs/s |
+| `MILLISECONDS` | ms |
+| `OPERATIONS_PER_SECOND` | ops/s |
+| `PAGES_PER_SECOND` | pages/s |
+| `PERCENTAGE` | % |
+| `REQUESTS_PER_MINUTE` | rpm |
+| `REQUESTS_PER_SECOND` | rps |
+| `SECONDS` | s |
+| `TIMESTAMP` | timestamp |
+
+-> **NOTE:** The `unit` value is passed directly to the API. The values above are the well-known constants used by the New Relic UI. Arbitrary strings (e.g., `"GB"`, `"rpm"`) are accepted but may not render with a known symbol.
 
 ```hcl
 units {
-  unit = "ms"
+  unit = "MILLISECONDS"
   series_overrides {
     series_name = "Error Rate"
-    unit        = "%"
+    unit        = "PERCENTAGE"
   }
 }
 ```
