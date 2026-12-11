@@ -810,14 +810,22 @@ nrql_query {
 
 ### Nested `variable` blocks
 
-Dashboard variables can be referenced in NRQL queries using `{{variable_name}}` syntax.
+Dashboard variables can be referenced in NRQL queries using `{{variable_name}}` syntax. Use them to make your dashboards interactive — users can filter data without editing the HCL.
+
+**Variable type quick-reference:**
+
+| `type` | Populates from | Use case |
+|--------|---------------|----------|
+| `nrql` | NRQL query result | Dynamic list from live data (e.g., all app names) |
+| `enum` | Hardcoded `item` blocks | Fixed set of options (e.g., environment names) |
+| `string` | User text input | Free-form filter (e.g., hostname substring) |
 
 | Argument | Required | Description |
 |----------|----------|-------------|
 | `name` | Yes | Variable identifier used in NRQL queries as `{{name}}`. |
 | `type` | Yes | Data source type. Valid values: `enum`, `nrql`, `string`. |
 | `title` | Yes | Human-friendly label shown in the UI. |
-| `replacement_strategy` | Yes | How the variable substitutes in NRQL. Valid values: `default`, `identifier`, `number`, `string`. |
+| `replacement_strategy` | Yes | How the variable value substitutes into NRQL. `default` — let the platform decide (usually unquoted); `identifier` — wrap in backticks for use as a facet or attribute name; `number` — substitute as a raw numeric value; `string` — wrap in single quotes for string comparisons. |
 | `default_values` | No | Default selected values. Use `["*"]` to select all. |
 | `is_multi_selection` | No | Allow selecting multiple values. Only for `nrql` or `enum` types. |
 | `item` | No | Selectable values for `enum` type. See [`item`](#nested-item-blocks). |
@@ -829,7 +837,7 @@ Dashboard variables can be referenced in NRQL queries using `{{variable_name}}` 
 | Attribute | Description |
 |-----------|-------------|
 | `ignore_time_range` | (`nrql` type only) Override the time picker with the variable's query time range. |
-| `excluded` | When `true`, the variable's condition is excluded from the query. Defaults to `false`. |
+| `excluded` | When `true`, the variable filter is not applied to queries even when a value is selected. Useful for optional filters. |
 | `show_apply_action` | When multi-selection is enabled, show an "Apply" button to confirm selections. Only valid when `is_multi_selection = true`. |
 | `hidden_on_variables_bar` | When `true`, hide the variable from the top variables bar while still allowing it in NRQL queries. |
 
@@ -1306,7 +1314,7 @@ y_axis_right {
 
 **Multiple `nrql_query` blocks create multiple series.** Each `nrql_query` block in a widget contributes an independent series to the chart. The query must use a consistent `TIMESERIES` clause for time-series charts. The NRQL `AS` alias becomes the series name in `chart_types`, `line_widths`, `point_types`, `units`, and `colors.series_overrides`.
 
-**`column + width` must not exceed 13.** New Relic dashboards are 12 columns wide. A widget at `column = 5` with `width = 9` ends at column 13 — this is valid (5 + 9 - 1 = 13 ≤ 12 ... wait, the widget occupies columns 5–13 which is 9 wide, ending at column 13 which exceeds 12). Keep `column + width - 1 ≤ 12`. Exceeding this causes a create/update API error.
+**`column + width - 1` must not exceed 12.** New Relic dashboards are 12 columns wide. A widget at `column = 5` with `width = 9` occupies columns 5–13, which overflows the grid. The constraint is `column + width - 1 ≤ 12` (equivalently, `column ≤ 13 - width`). Exceeding this causes a create/update API error.
 
 **`is_label_visible` requires `threshold` blocks.** This attribute controls whether threshold band labels are always shown (vs. on hover only). It has no visible effect unless at least one `threshold {}` block is also set on the same `widget_line`.
 
