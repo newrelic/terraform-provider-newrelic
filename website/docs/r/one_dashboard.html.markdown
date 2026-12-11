@@ -11,7 +11,7 @@ description: |-
 -> **IMPORTANT!**
 Widgets must be ordered by row and column in your configuration. Out-of-order widgets cause spurious drift on subsequent `terraform plan` runs. See [Common Pitfalls](#common-pitfalls) for more gotchas.
 
-~> **Version-gated features:** `tooltip` requires v3.64.0+. `billboard_settings` requires v3.70.3+. `chart_styles` (gradient, line_interpolation) requires v3.81.0+. `description`, `link`, `y_axis_left_scale`, `hidden_columns`, `chart_types`, `chart_styles.line_widths`, `chart_styles.point_types`, `colors.color_palette`, `colors.group_color_mode`, and `widget_treemap` all require v3.103.0+.
+~> **Version-gated features:** `tooltip` requires **v3.64.0+**. `billboard_settings` requires **v3.70.3+**. `chart_styles` (`gradient`, `line_interpolation`) requires **v3.81.0+**. The following require **v3.103.0+**: `description`, `link`, `y_axis_left_scale`, `hidden_columns`, `chart_types`, `chart_styles.line_widths`, `chart_styles.point_types`, `colors.color_palette`, `colors.group_color_mode`, `widget_treemap`.
 
 ## Example Usage
 
