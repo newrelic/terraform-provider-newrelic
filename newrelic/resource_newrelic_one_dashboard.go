@@ -583,6 +583,7 @@ func dashboardWidgetAreaSchemaElem() *schema.Resource {
 	s := dashboardWidgetSchemaBase()
 
 	s["tooltip"] = dashboardWidgetTooltipSchema()
+	s["formulas"] = dashboardWidgetFormulasSchema()
 
 	return &schema.Resource{
 		Schema: s,
@@ -594,6 +595,7 @@ func dashboardWidgetBarSchemaElem() *schema.Resource {
 
 	s["linked_entity_guids"] = dashboardWidgetLinkedEntityGUIDsSchema()
 	s["filter_current_dashboard"] = dashboardWidgetFilterCurrentDashboardSchema()
+	s["formulas"] = dashboardWidgetFormulasSchema()
 
 	return &schema.Resource{
 		Schema: s,
@@ -616,6 +618,7 @@ func dashboardWidgetBillboardSchemaElem() *schema.Resource {
 	}
 
 	s["billboard_settings"] = dashboardWidgetBillboardSettingsSchema()
+	s["formulas"] = dashboardWidgetFormulasSchema()
 
 	return &schema.Resource{
 		Schema: s,
@@ -747,6 +750,7 @@ func dashboardWidgetLineSchemaElem() *schema.Resource {
 	}
 
 	s["tooltip"] = dashboardWidgetTooltipSchema()
+	s["formulas"] = dashboardWidgetFormulasSchema()
 
 	return &schema.Resource{
 		Schema: s,
@@ -781,6 +785,7 @@ func dashboardWidgetStackedBarSchemaElem() *schema.Resource {
 	s := dashboardWidgetSchemaBase()
 
 	s["tooltip"] = dashboardWidgetTooltipSchema()
+	s["formulas"] = dashboardWidgetFormulasSchema()
 
 	return &schema.Resource{
 		Schema: s,
@@ -792,6 +797,7 @@ func dashboardWidgetPieSchemaElem() *schema.Resource {
 
 	s["linked_entity_guids"] = dashboardWidgetLinkedEntityGUIDsSchema()
 	s["filter_current_dashboard"] = dashboardWidgetFilterCurrentDashboardSchema()
+	s["formulas"] = dashboardWidgetFormulasSchema()
 
 	return &schema.Resource{
 		Schema: s,
@@ -1046,6 +1052,28 @@ func resourceNewRelicOneDashboardDelete(ctx context.Context, d *schema.ResourceD
 	}
 
 	return nil
+}
+
+func dashboardWidgetFormulasSchema() *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeList,
+		Optional:    true,
+		Description: "Arithmetic formulas combining one or more data series from the widget's NRQL queries.",
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"expression": {
+					Type:        schema.TypeString,
+					Required:    true,
+					Description: "The arithmetic expression referencing query aliases (e.g. `errors / requests * 100`).",
+				},
+				"alias": {
+					Type:        schema.TypeString,
+					Optional:    true,
+					Description: "Display name for the computed series.",
+				},
+			},
+		},
+	}
 }
 
 func dashboardWidgetTooltipSchema() *schema.Schema {
