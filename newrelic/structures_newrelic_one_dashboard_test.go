@@ -5,6 +5,7 @@ package newrelic
 import (
 	"testing"
 
+	"github.com/newrelic/newrelic-client-go/v2/pkg/dashboards"
 	"github.com/newrelic/newrelic-client-go/v2/pkg/entities"
 	"github.com/stretchr/testify/assert"
 )
@@ -179,4 +180,92 @@ func TestExpandDashboardBillboardThresholdNullValue(t *testing.T) {
 	assert.Contains(t, out, "critical")
 	assert.NotContains(t, out, "warning")
 	assert.Equal(t, out["critical"], "2")
+}
+
+func TestExpandDashboardWidgetFormulas_WithExpressionAndAlias(t *testing.T) {
+	w := map[string]interface{}{
+		"formulas": []interface{}{
+			map[string]interface{}{
+				"expression": "errors / requests * 100",
+				"alias":      "error rate",
+			},
+		},
+	}
+	result := expandDashboardWidgetFormulas(w)
+	assert.Len(t, result, 1)
+	assert.Equal(t, "errors / requests * 100", result[0].Expression)
+	assert.Equal(t, "error rate", result[0].Alias)
+}
+
+func TestExpandDashboardWidgetFormulas_WithoutAlias(t *testing.T) {
+	w := map[string]interface{}{
+		"formulas": []interface{}{
+			map[string]interface{}{
+				"expression": "a + b",
+				"alias":      "",
+			},
+		},
+	}
+	result := expandDashboardWidgetFormulas(w)
+	assert.Len(t, result, 1)
+	assert.Equal(t, "a + b", result[0].Expression)
+	assert.Equal(t, "", result[0].Alias)
+}
+
+func TestExpandDashboardWidgetFormulas_MultipleFormulas(t *testing.T) {
+	w := map[string]interface{}{
+		"formulas": []interface{}{
+			map[string]interface{}{
+				"expression": "a / b",
+				"alias":      "ratio",
+			},
+			map[string]interface{}{
+				"expression": "a + b",
+				"alias":      "sum",
+			},
+		},
+	}
+	result := expandDashboardWidgetFormulas(w)
+	assert.Len(t, result, 2)
+	assert.Equal(t, "a / b", result[0].Expression)
+	assert.Equal(t, "a + b", result[1].Expression)
+}
+
+func TestExpandDashboardWidgetFormulas_Empty(t *testing.T) {
+	w := map[string]interface{}{
+		"formulas": []interface{}{},
+	}
+	result := expandDashboardWidgetFormulas(w)
+	assert.Nil(t, result)
+}
+
+func TestExpandDashboardWidgetFormulas_Missing(t *testing.T) {
+	w := map[string]interface{}{}
+	result := expandDashboardWidgetFormulas(w)
+	assert.Nil(t, result)
+}
+
+func TestFlattenDashboardWidgetFormulas_WithItems(t *testing.T) {
+	formulas := []*dashboards.DashboardWidgetFormula{
+		{Expression: "errors / requests * 100", Alias: "error rate"},
+		{Expression: "a + b", Alias: ""},
+	}
+	result := flattenDashboardWidgetFormulas(formulas)
+	assert.Len(t, result, 2)
+	m0 := result[0].(map[string]interface{})
+	assert.Equal(t, "errors / requests * 100", m0["expression"])
+	assert.Equal(t, "error rate", m0["alias"])
+	m1 := result[1].(map[string]interface{})
+	assert.Equal(t, "a + b", m1["expression"])
+	assert.Equal(t, "", m1["alias"])
+}
+
+func TestFlattenDashboardWidgetFormulas_Empty(t *testing.T) {
+	result := flattenDashboardWidgetFormulas([]*dashboards.DashboardWidgetFormula{})
+	assert.Nil(t, result)
+}
+
+func TestFlattenDashboardWidgetFormulas_Nil(t *testing.T) {
+	result := flattenDashboardWidgetFormulas(nil)
+	assert.Nil(t, result)
 }
