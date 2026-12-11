@@ -157,8 +157,8 @@ Every widget type supports these attributes:
 | `ignore_time_range` | No | bool | When `true`, this widget's time range overrides the dashboard time picker. Defaults to `false`. |
 | `facet_show_other_series` | No | bool | Show "Other" group when a facet returns >2000 items. Defaults to `false`. |
 | `legend_enabled` | No | bool | Display the chart legend. Defaults to `true`. |
-| `y_axis_left_min` | No | float | Minimum left Y axis value. |
-| `y_axis_left_max` | No | float | Maximum left Y axis value. |
+| `y_axis_left_min` | No | float | Minimum left Y axis value. Set to clamp the bottom of the Y axis (e.g., `0` to prevent negative display). |
+| `y_axis_left_max` | No | float | Maximum left Y axis value. Set to clamp the top of the Y axis (e.g., `100` for percentage charts). |
 | `refresh_rate` | No | string | Per-widget refresh interval (overrides the dashboard-level auto-refresh for this widget only). Use `"auto"` to auto-select, or a numeric string in milliseconds: `"5000"` (5s), `"30000"` (30s), `"60000"` (1m), `"300000"` (5m), `"1800000"` (30m), `"3600000"` (1h), `"10800000"` (3h), `"43200000"` (12h), `"86400000"` (24h). Use `"0"` to disable auto-refresh for this widget. |
 | `initial_sorting` | No | block | Default sort column and direction. See [`initial_sorting`](#nested-initial_sorting-blocks). Most meaningful for `widget_table`. |
 | `data_format` | No | block | Per-column data formatting. See [`data_format`](#nested-data_format-blocks). Most commonly used with `widget_table` and `widget_billboard`. |
@@ -963,6 +963,26 @@ Billboard-specific configuration for links, visual alignment, and grid layout. A
 | `label` | Grid span for the label. |
 | `value` | Grid span for the value. |
 
+```hcl
+# Full billboard_settings with all three sub-blocks
+billboard_settings {
+  link {
+    new_tab = true
+    title   = "Open in APM"
+    url     = "https://one.newrelic.com/apm"
+  }
+  visual {
+    alignment = "stacked"
+    display   = "auto"
+  }
+  grid_options {
+    columns = 2
+    label   = 1
+    value   = 1
+  }
+}
+```
+
 ### Nested `null_values` blocks
 
 Controls how null data points are rendered in charts.
@@ -1165,7 +1185,7 @@ Overrides the chart type for individual series in a combo chart. Supported on `w
 
 Valid `chart_type` values: `area`, `line`.
 
--> **NOTE:** `unstable_chart_types` is a deprecated alias for `chart_types` and will be removed in a future release. Use `chart_types` in all new configurations.
+~> **Migration:** `unstable_chart_types` is a deprecated alias for `chart_types` and will be removed in a future release. Rename any existing `unstable_chart_types` blocks to `chart_types` — the internal structure is identical.
 
 ```hcl
 widget_line {
