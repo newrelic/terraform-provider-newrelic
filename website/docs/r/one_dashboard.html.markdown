@@ -1306,6 +1306,12 @@ y_axis_right {
 
 **Multiple `nrql_query` blocks create multiple series.** Each `nrql_query` block in a widget contributes an independent series to the chart. The query must use a consistent `TIMESERIES` clause for time-series charts. The NRQL `AS` alias becomes the series name in `chart_types`, `line_widths`, `point_types`, `units`, and `colors.series_overrides`.
 
+**`column + width` must not exceed 13.** New Relic dashboards are 12 columns wide. A widget at `column = 5` with `width = 9` ends at column 13 — this is valid (5 + 9 - 1 = 13 ≤ 12 ... wait, the widget occupies columns 5–13 which is 9 wide, ending at column 13 which exceeds 12). Keep `column + width - 1 ≤ 12`. Exceeding this causes a create/update API error.
+
+**`is_label_visible` requires `threshold` blocks.** This attribute controls whether threshold band labels are always shown (vs. on hover only). It has no visible effect unless at least one `threshold {}` block is also set on the same `widget_line`.
+
+**`y_axis_left_scale = "logarithmic"` can hide zero/negative values.** Logarithmic scales cannot represent zero or negative numbers. If your data includes zeros, the chart will silently drop those points when using `logarithmic` scale.
+
 ## Important: `nrql_query` Blocks: Schema Differences
 
 Widget and variable `nrql_query` blocks use **different** attribute names for account IDs:
@@ -1401,6 +1407,64 @@ resource "newrelic_one_dashboard" "multi_page" {
     }
 
     options { show_apply_action = false }
+  }
+}
+```
+
+### Combo chart: line + area series on the same widget
+
+Use `chart_types` to overlay different chart types in a single `widget_line` widget. This creates a visual distinction between primary and secondary metrics.
+
+```hcl
+widget_line {
+  title  = "Throughput and Error Rate"
+  row    = 4
+  column = 1
+  width  = 12
+  height = 4
+
+  nrql_query {
+    account_id = YOUR_ACCOUNT_ID
+    query      = "FROM Transaction SELECT rate(count(*), 1 minute) AS 'Throughput (rpm)' TIMESERIES SINCE 1 hour ago"
+  }
+
+  nrql_query {
+    account_id = YOUR_ACCOUNT_ID
+    query      = "FROM Transaction SELECT percentage(count(*), WHERE error IS true) AS 'Error Rate (%)' TIMESERIES SINCE 1 hour ago"
+  }
+
+  # Render throughput as a filled area, error rate as a line
+  chart_types {
+    series_overrides {
+      series_name = "Throughput (rpm)"
+      chart_type  = "area"
+    }
+  }
+
+  # Assign error rate to the right Y axis (0–100%)
+  y_axis_right {
+    y_axis_right_min    = 0
+    y_axis_right_max    = 100
+    y_axis_right_series = ["Error Rate (%)"]
+    y_axis_right_scale  = "linear"
+  }
+
+  # Smooth curves and thin line for the error rate
+  chart_styles {
+    line_interpolation = "smooth"
+    line_widths {
+      line_width = 1
+    }
+  }
+
+  tooltip { mode = "all" }
+
+  units {
+    unit = "REQUESTS_PER_MINUTE"
+    series_overrides {
+      series_name = "Error Rate (%)"
+      unit        = "PERCENTAGE"
+    }
   }
 }
 ```
