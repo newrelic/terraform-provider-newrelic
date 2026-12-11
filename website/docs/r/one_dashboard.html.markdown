@@ -806,6 +806,8 @@ Nested `nrql_query` blocks in a **widget** make one or more NRQL queries against
 
 -> **NOTE:** If a widget queries an account for which you lack permissions, the apply succeeds but the widget shows "data inaccessible" in the UI.
 
+-> **NOTE:** Dashboard variables defined in `variable` blocks can be referenced in `query` strings using the `{{variable_name}}` syntax (e.g., `WHERE appName = {{appName}}`). The variable value is substituted at runtime in the New Relic UI. The literal `{{...}}` text is stored in Terraform state and is valid — no escaping is needed.
+
 -> **NOTE:** This `nrql_query` block is distinct from the one used in `variable` blocks — they use different attribute names for account IDs. See [Schema Differences](#important-nrql_query-blocks-schema-differences).
 
 ```hcl
@@ -819,6 +821,12 @@ nrql_query {
 nrql_query {
   account_id = jsonencode([YOUR_ACCOUNT_ID, SECOND_ACCOUNT_ID])
   query      = "FROM Metric SELECT rate(count(apm.service.transaction.duration), 1 minute) TIMESERIES"
+}
+
+# With variable interpolation — {{appName}} is substituted at runtime in the UI
+nrql_query {
+  account_id = YOUR_ACCOUNT_ID
+  query      = "FROM Transaction SELECT average(duration) WHERE appName = {{appName}} TIMESERIES SINCE 1 hour ago"
 }
 ```
 
