@@ -1018,3 +1018,93 @@ resource "newrelic_workload" "foo" {
 }
 `, testAccountID, name, testAccExpectedApplicationName)
 }
+
+func TestAccNewRelicWorkload_Resources(t *testing.T) {
+	resourceName := "newrelic_workload.foo"
+	rName := generateNameForIntegrationTestResource()
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicWorkloadDestroy,
+		Steps: []resource.TestStep{
+			// Test: Create workload with two resources
+			{
+				Config: testAccNewRelicWorkloadConfigResources(rName),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicWorkloadExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "name", rName),
+					resource.TestCheckResourceAttr(resourceName, "resources.#", "2"),
+					resource.TestCheckTypeSetElemNestedAttrs(resourceName, "resources.*", map[string]string{
+						"link": "https://example.com/runbook",
+						"text": "Runbook",
+					}),
+					resource.TestCheckTypeSetElemNestedAttrs(resourceName, "resources.*", map[string]string{
+						"link": "team@example.com",
+					}),
+				),
+			},
+			// Test: Update workload resources (change one, drop the other)
+			{
+				Config: testAccNewRelicWorkloadConfigResourcesUpdated(rName),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicWorkloadExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "name", rName),
+					resource.TestCheckResourceAttr(resourceName, "resources.#", "1"),
+					resource.TestCheckTypeSetElemNestedAttrs(resourceName, "resources.*", map[string]string{
+						"link": "https://example.com/runbook-v2",
+						"text": "Runbook v2",
+					}),
+				),
+			},
+		},
+	})
+}
+
+func testAccNewRelicWorkloadConfigResources(name string) string {
+	return fmt.Sprintf(`
+data "newrelic_entity" "app" {
+	name = "%[3]s"
+	domain = "APM"
+	type = "APPLICATION"
+}
+
+resource "newrelic_workload" "foo" {
+	name = "%[2]s"
+	account_id = %[1]d
+
+	entity_guids = [data.newrelic_entity.app.guid]
+
+	resources {
+		link = "https://example.com/runbook"
+		text = "Runbook"
+	}
+
+	resources {
+		link = "team@example.com"
+	}
+}
+`, testAccountID, name, testAccExpectedApplicationName)
+}
+
+func testAccNewRelicWorkloadConfigResourcesUpdated(name string) string {
+	return fmt.Sprintf(`
+data "newrelic_entity" "app" {
+	name = "%[3]s"
+	domain = "APM"
+	type = "APPLICATION"
+}
+
+resource "newrelic_workload" "foo" {
+	name = "%[2]s"
+	account_id = %[1]d
+
+	entity_guids = [data.newrelic_entity.app.guid]
+
+	resources {
+		link = "https://example.com/runbook-v2"
+		text = "Runbook v2"
+	}
+}
+`, testAccountID, name, testAccExpectedApplicationName)
+}
