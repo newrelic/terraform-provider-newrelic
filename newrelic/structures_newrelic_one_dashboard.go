@@ -1102,50 +1102,6 @@ func expandDashboardWidgetNullValuesInput(w map[string]interface{}, cfg dashboar
 	return cfg
 }
 
-// expandDashboardWidgetChartStylesLineInterpolation expands chart styles for line widgets (lineInterpolation only)
-func expandDashboardWidgetChartStylesLineInterpolation(w map[string]interface{}) *dashboards.DashboardWidgetChartStyles {
-	if chartStylesInterface, ok := w["chart_styles"]; ok {
-		chartStylesList := chartStylesInterface.([]interface{})
-		if len(chartStylesList) > 0 && chartStylesList[0] != nil {
-			chartStylesMap := chartStylesList[0].(map[string]interface{})
-
-			// Handle lineInterpolation (only for line widgets)
-			if lineInterpolation, ok := chartStylesMap["line_interpolation"]; ok && lineInterpolation.(string) != "" {
-				return &dashboards.DashboardWidgetChartStyles{
-					LineInterpolation: dashboards.DashboardLineInterpolationType(lineInterpolation.(string)),
-				}
-			}
-		}
-	}
-	return nil
-}
-
-// expandDashboardWidgetChartStylesGradient expands chart styles for gradient-supporting widgets (gradient only)
-func expandDashboardWidgetChartStylesGradient(w map[string]interface{}) *dashboards.DashboardWidgetChartStyles {
-	if chartStylesInterface, ok := w["chart_styles"]; ok {
-		chartStylesList := chartStylesInterface.([]interface{})
-		if len(chartStylesList) > 0 && chartStylesList[0] != nil {
-			chartStylesMap := chartStylesList[0].(map[string]interface{})
-
-			// Handle gradient (for area, stacked_bar, pie, histogram, etc.)
-			if gradientInterface, ok := chartStylesMap["gradient"]; ok {
-				gradientList := gradientInterface.([]interface{})
-				if len(gradientList) > 0 && gradientList[0] != nil {
-					gradientMap := gradientList[0].(map[string]interface{})
-					if enabled, ok := gradientMap["enabled"]; ok {
-						return &dashboards.DashboardWidgetChartStyles{
-							Gradient: &dashboards.DashboardWidgetChartStylesGradient{
-								Enabled: enabled.(bool),
-							},
-						}
-					}
-				}
-			}
-		}
-	}
-	return nil
-}
-
 func expandDashboardWidgetColorsTreemapInput(w map[string]interface{}, cfg dashboards.RawConfiguration) dashboards.RawConfiguration {
 	// Reuse the base expand (color, series_overrides, color_palette) then patch
 	// group_color_mode, which is the only treemap-specific field.
