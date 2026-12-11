@@ -20,6 +20,20 @@ resource "newrelic_one_dashboard" "example" {
   name        = "Application Performance"
   permissions = "public_read_only"
 
+  # Dashboard-level variable — referenced in queries as {{appName}}
+  variable {
+    name                 = "appName"
+    title                = "Application"
+    type                 = "nrql"
+    replacement_strategy = "identifier"
+    is_multi_selection   = false
+
+    nrql_query {
+      account_ids = [YOUR_ACCOUNT_ID]
+      query       = "FROM Transaction SELECT uniques(appName) SINCE 1 day ago"
+    }
+  }
+
   page {
     name = "Overview"
 
@@ -32,7 +46,7 @@ resource "newrelic_one_dashboard" "example" {
 
       nrql_query {
         account_id = YOUR_ACCOUNT_ID
-        query      = "FROM Transaction SELECT rate(count(*), 1 minute) SINCE 30 minutes ago"
+        query      = "FROM Transaction SELECT rate(count(*), 1 minute) WHERE appName = {{appName}} SINCE 30 minutes ago"
       }
 
       critical = "100"
@@ -52,7 +66,7 @@ resource "newrelic_one_dashboard" "example" {
 
       nrql_query {
         account_id = YOUR_ACCOUNT_ID
-        query      = "FROM Transaction SELECT average(duration) FACET appName TIMESERIES SINCE 1 hour ago"
+        query      = "FROM Transaction SELECT average(duration) FACET appName WHERE appName = {{appName}} TIMESERIES SINCE 1 hour ago"
       }
 
       y_axis_left_scale = "linear"
@@ -70,7 +84,7 @@ resource "newrelic_one_dashboard" "example" {
 }
 ```
 
-See [Additional Examples](#additional-examples) for multi-page dashboards and cross-account queries.
+See [Additional Examples](#additional-examples) for multi-page dashboards and cross-account queries. See [Nested `variable` blocks](#nested-variable-blocks) for the full variable schema.
 
 ## Argument Reference
 
@@ -867,8 +881,14 @@ variable {
   type                 = "enum"
   replacement_strategy = "default"
 
-  item { title = "Production"; value = "production" }
-  item { title = "Staging";    value = "staging"    }
+  item {
+    title = "Production"
+    value = "production"
+  }
+  item {
+    title = "Staging"
+    value = "staging"
+  }
 
   options {
     hidden_on_variables_bar = false
@@ -932,10 +952,24 @@ Formats individual columns in a widget's data output. Available on all widgets b
 | `%X` | `hh:mm:ss` |
 
 ```hcl
-data_format { name = "duration";  type = "duration"                    }
-data_format { name = "timestamp"; type = "custom"; format = "%Y-%m-%dT%X.%L%Z" }
-data_format { name = "rate";      type = "decimal"; precision = 2      }
-data_format { name = "count";     type = "humanized"                   }
+data_format {
+  name = "duration"
+  type = "duration"
+}
+data_format {
+  name   = "timestamp"
+  type   = "custom"
+  format = "%Y-%m-%dT%X.%L%Z"
+}
+data_format {
+  name      = "rate"
+  type      = "decimal"
+  precision = 2
+}
+data_format {
+  name = "count"
+  type = "humanized"
+}
 ```
 
 ### Nested `billboard_settings` blocks
@@ -1245,8 +1279,18 @@ Defines colored horizontal bands on a line chart to indicate severity zones. Mul
 -> **NOTE:** `from` and `to` must be valid floating-point numbers in string form. Terraform validates this and returns an error if the values cannot be parsed as floats.
 
 ```hcl
-threshold { name = "Warning Zone";  from = "0.5"; to = "1.0";  severity = "warning"  }
-threshold { name = "Critical Zone"; from = "1.0"; to = "10.0"; severity = "critical" }
+threshold {
+  name     = "Warning Zone"
+  from     = "0.5"
+  to       = "1.0"
+  severity = "warning"
+}
+threshold {
+  name     = "Critical Zone"
+  from     = "1.0"
+  to       = "10.0"
+  severity = "critical"
+}
 ```
 
 ### Nested `threshold` blocks (table widget)
@@ -1261,8 +1305,18 @@ Applies cell-level color coding to a specific column in a `widget_table`.
 | `severity` | No | Visual severity. Valid values: `warning`, `severe`, `critical`, `success`, `unavailable`. |
 
 ```hcl
-threshold { column_name = "duration"; from = "1.0"; to = "2.0";   severity = "warning"  }
-threshold { column_name = "duration"; from = "2.0"; to = "100.0"; severity = "critical" }
+threshold {
+  column_name = "duration"
+  from        = "1.0"
+  to          = "2.0"
+  severity    = "warning"
+}
+threshold {
+  column_name = "duration"
+  from        = "2.0"
+  to          = "100.0"
+  severity    = "critical"
+}
 ```
 
 ### Nested `initial_sorting` blocks
@@ -1275,7 +1329,10 @@ Sets the default sort column and direction when the widget is first loaded. Supp
 | `direction` | Yes | Sort direction. Valid values: `asc`, `desc`. |
 
 ```hcl
-initial_sorting { name = "duration"; direction = "desc" }
+initial_sorting {
+  name      = "duration"
+  direction = "desc"
+}
 ```
 
 ### Nested `y_axis_right` blocks
@@ -1319,6 +1376,12 @@ y_axis_right {
 **`is_label_visible` requires `threshold` blocks.** This attribute controls whether threshold band labels are always shown (vs. on hover only). It has no visible effect unless at least one `threshold {}` block is also set on the same `widget_line`.
 
 **`y_axis_left_scale = "logarithmic"` can hide zero/negative values.** Logarithmic scales cannot represent zero or negative numbers. If your data includes zeros, the chart will silently drop those points when using `logarithmic` scale.
+
+**`refresh_rate` is a string of milliseconds.** This attribute takes a string, not a number: `refresh_rate = "30000"` (30 seconds), not `refresh_rate = 30000`. Valid values are `"auto"`, `"0"` (disable), or a numeric millisecond string from the allowed set (`"5000"`, `"30000"`, `"60000"`, `"300000"`, `"1800000"`, `"3600000"`, `"10800000"`, `"43200000"`, `"86400000"`).
+
+**`default_values = ["*"]` selects all only for `nrql` and `enum` variables.** For `string` variables, `"*"` is treated as the literal string asterisk, not a wildcard. For `nrql` or `enum` types, `["*"]` causes all options to be pre-selected on first load.
+
+**Variable `replacement_strategy` affects NRQL syntax.** Use `identifier` for facet names and attribute names (wraps value in backticks: `` `production` ``). Use `string` for string comparisons (wraps in single quotes: `'production'`). Use `number` for numeric comparisons (no quoting). Using the wrong strategy produces syntactically invalid NRQL at runtime.
 
 ## Important: `nrql_query` Blocks: Schema Differences
 
