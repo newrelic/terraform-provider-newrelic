@@ -1102,6 +1102,9 @@ func TestNrqlAlertConditionTemplateSchema(t *testing.T) {
 		}
 	}
 
+	deprecatedThreshold := s["term"].Elem.(*schema.Resource).Schema["threshold"]
+	assert.True(t, deprecatedThreshold.Required && !deprecatedThreshold.Optional, "term.threshold is required")
+
 	assert.Equal(t, 10*time.Minute, *r.Timeouts.Create)
 }
 

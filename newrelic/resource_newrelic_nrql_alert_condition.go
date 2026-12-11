@@ -42,10 +42,11 @@ func termSchema() *schema.Resource {
 					return strings.EqualFold(old, new)
 				},
 			},
+			// validateNrqlConditionWithoutTemplate requires it without a template.
 			"threshold": {
 				Type:        schema.TypeFloat,
-				Required:    true,
-				Description: "For baseline conditions must be in range [1, 1000].",
+				Optional:    true,
+				Description: "Required without a template. For baseline conditions must be in range [1, 1000].",
 			},
 			// Does not exist in NerdGraph. Equivalent to `threshold_occurrences`,
 			// but with different wording.
@@ -128,6 +129,10 @@ func termSchemaDeprecated() *schema.Resource {
 
 	rec.Schema["priority"] = prioritySchema
 
+	// A condition with a template can't use term, so its threshold is always required.
+	rec.Schema["threshold"].Optional = false
+	rec.Schema["threshold"].Required = true
+
 	return rec
 }
 
@@ -154,10 +159,11 @@ func resourceNewRelicNrqlAlertConditionWithoutTemplates() *schema.Resource {
 				ForceNew:    true,
 				Description: "The ID of the policy where this condition should be used.",
 			},
+			// validateNrqlConditionWithoutTemplate requires it without a template.
 			"name": {
 				Type:        schema.TypeString,
-				Required:    true,
-				Description: "The title of the condition.",
+				Optional:    true,
+				Description: "The title of the condition. Required without a template.",
 			},
 			"runbook_url": {
 				Type:        schema.TypeString,
@@ -178,12 +184,13 @@ func resourceNewRelicNrqlAlertConditionWithoutTemplates() *schema.Resource {
 				Description:  "The type of NRQL alert condition to create. Valid values are: 'static', 'baseline', 'outlier'.",
 				ValidateFunc: validation.StringInSlice([]string{"static", "baseline", "outlier"}, false),
 			},
+			// validateNrqlConditionWithoutTemplate requires it without a template.
 			"nrql": {
 				Type:        schema.TypeList,
-				Required:    true,
+				Optional:    true,
 				MinItems:    1,
 				MaxItems:    1,
-				Description: "A NRQL query.",
+				Description: "A NRQL query. Required without a template.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"query": {

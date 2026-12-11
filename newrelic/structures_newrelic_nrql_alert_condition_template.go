@@ -163,9 +163,8 @@ func termTemplateAttributes() map[string]*schema.Schema {
 	}
 }
 
-// addNrqlAlertConditionTemplateSchema adds the template attributes to the resource schema. The
-// attributes a template supplies become Optional where they were Required, and suppress their diffs
-// when a template supplies them.
+// addNrqlAlertConditionTemplateSchema adds the template attributes to the resource schema, and makes the
+// attributes a template supplies suppress their diffs when it does.
 func addNrqlAlertConditionTemplateSchema(s map[string]*schema.Schema) {
 	for k, v := range nrqlAlertConditionTemplateAttributes() {
 		s[k] = v
@@ -176,17 +175,11 @@ func addNrqlAlertConditionTemplateSchema(s map[string]*schema.Schema) {
 		for k, v := range termTemplateAttributes() {
 			term[k] = v
 		}
-		for _, k := range requiredWithoutTemplateTermAttributes {
-			makeTemplateSupplied(term[k])
-		}
 		for _, k := range append(append([]string{}, requiredWithoutTemplateTermAttributes...), templateOptionalTermAttributes...) {
 			suppressWhenTemplateSupplies(term[k])
 		}
 	}
 
-	for _, k := range requiredWithoutTemplateAttributes {
-		makeTemplateSupplied(s[k])
-	}
 	for _, k := range append(append([]string{}, requiredWithoutTemplateAttributes...), templateOptionalAttributes...) {
 		if contains(templatePriorities, k) {
 			// A term block the configuration leaves out keeps the template's term. The block's suppress
@@ -196,13 +189,6 @@ func addNrqlAlertConditionTemplateSchema(s map[string]*schema.Schema) {
 			suppressWhenTemplateSupplies(s[k])
 		}
 	}
-}
-
-// makeTemplateSupplied turns a Required attribute into one a template can supply. Without a template,
-// validateNrqlConditionTemplate still requires it.
-func makeTemplateSupplied(s *schema.Schema) {
-	s.Required = false
-	s.Optional = true
 }
 
 func suppressWhenTemplateSupplies(s *schema.Schema) {
