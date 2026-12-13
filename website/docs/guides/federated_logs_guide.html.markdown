@@ -259,7 +259,7 @@ If you'd rather validate from the UI, the setup wizard's **Simulate test log rec
 <a id="adding-partitions"></a>
 ### Add partitions to an existing setup
 
-Add new partitions by extending the `partition_tables` map on your existing `federated_logs` module — no need to declare standalone `newrelic_federated_logs_partition` resources. Each new entry creates the Glue table, the retention Glue job, and the matching `newrelic_federated_logs_partition` entity together as a single unit.
+Add new partitions by extending the `partition_tables` map on your existing `federated_logs` module — no need to declare standalone `newrelic_federated_logs_partition` resources. Each new entry creates the Glue table and the matching `newrelic_federated_logs_partition` entity together as a single unit.
 
 ```hcl
 module "federated_logs" {
@@ -362,6 +362,6 @@ Use this exact name in the `from` addresses of the `moved` blocks below.
    }
    ```
 
-   The `moved` blocks rename the `for_each`-keyed protected resources to standalone addresses; the `removed` blocks then drop those addresses from state without deleting them in AWS. The remaining partition resources (retention Glue job, `newrelic_federated_logs_partition` entity) are removed normally.
+   The `moved` blocks rename the `for_each`-keyed protected resources to standalone addresses; the `removed` blocks then drop those addresses from state without deleting them in AWS. The remaining partition resource (`newrelic_federated_logs_partition` entity) is removed normally.
 
 3. Run `terraform plan` and `terraform apply`. The partition is removed from the New Relic UI, but its S3 folder and Glue table are preserved.
