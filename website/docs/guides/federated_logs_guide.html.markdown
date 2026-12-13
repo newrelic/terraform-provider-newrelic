@@ -63,7 +63,7 @@ Before you onboard Federated Logs through Terraform, confirm the following:
 * Your **log sources are pointed at the gateway endpoint** rather than sending logs directly to New Relic. The per-source configuration (APM agents, infrastructure agent, Fluent Bit, Fluentd) is covered in [Configure your log source](https://docs.newrelic.com/docs/logs/federated-logs/set-up-and-configure-federated-logs/) in the product docs.
 * Federated Logs currently supports **AWS only**. The Query engine is deployed in **`us-west-2`** and **`ap-south-1`**. Provision your AWS resources in one of these supported regions.
 * You have an **AWS account** with permissions to create S3 buckets, SQS queues, Glue catalogs, AWS Managed Flink applications, and IAM roles.
-* You have **Terraform >= 1.6.0**, the **New Relic provider >= 3.91.0**, and the **AWS provider >= 6.36.0** configured.
+* You have **Terraform** and the required **providers** configured. For minimum supported versions, refer to the [`providers.tf`](https://github.com/newrelic/terraform-aws-federated-logs/blob/master/providers.tf) in the module repository.
 * Export your New Relic credentials as environment variables before running Terraform. They are read directly from the environment:
 
   ```sh
