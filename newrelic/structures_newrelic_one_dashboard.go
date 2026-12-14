@@ -986,7 +986,7 @@ func expandDashboardWidgetYAxisRight(w map[string]interface{}) dashboards.Dashbo
 			dashboardYAxisRightToBeAdded.Series = dashboardYAxisRightSeriesToBeAdded
 		}
 
-		if *dashboardYAxisRightToBeAdded.Zero {
+		if dashboardYAxisRightToBeAdded.Zero != nil && *dashboardYAxisRightToBeAdded.Zero {
 			if yMin, okMin := dashboardYAxisRightInInput["y_axis_right_min"]; okMin {
 				if yMin.(float64) != 0 {
 					min := yMin.(float64)
