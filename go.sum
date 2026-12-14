@@ -176,6 +176,8 @@ github.com/newrelic/newrelic-client-go/v2 v2.102.0 h1:ZBF1hD1oqqgiH/kZrte2KBsrWS
 github.com/newrelic/newrelic-client-go/v2 v2.102.0/go.mod h1:Eg/ySjt5TtovB0qp/loC8Bj+rIbBhZWNJcuFeC0jnyQ=
 github.com/newrelic/newrelic-client-go/v2 v2.102.1-0.20261214082120-27311e2bc2a1 h1:n2ToMgn+FDNQxJA0qzAJoLxqBniDKpCCz/JppVvuPUw=
 github.com/newrelic/newrelic-client-go/v2 v2.102.1-0.20261214082120-27311e2bc2a1/go.mod h1:Eg/ySjt5TtovB0qp/loC8Bj+rIbBhZWNJcuFeC0jnyQ=
+github.com/newrelic/newrelic-client-go/v2 v2.102.1-0.20261214103147-eda8682c4f8f h1:W9c9MRkS+ZfbmAdVvKxp3IOiGc2qfvxmHdwv5VcERLg=
+github.com/newrelic/newrelic-client-go/v2 v2.102.1-0.20261214103147-eda8682c4f8f/go.mod h1:Eg/ySjt5TtovB0qp/loC8Bj+rIbBhZWNJcuFeC0jnyQ=
 github.com/niemeyer/pretty v0.0.0-20200227124842-a10e7caefd8e/go.mod h1:zD1mROLANZcx1PVRCS0qkT7pwLkGfwJo4zjcN/Tysno=
 github.com/nsf/jsondiff v0.0.0-20260207060731-8e8d90c4c0ac h1:4YV96Dzy2csSnhzl14/Qk5YsSrKAQusGsIADDn/4/g8=
 github.com/nsf/jsondiff v0.0.0-20260207060731-8e8d90c4c0ac/go.mod h1:mpRZBD8SJ55OIICQ3iWH0Yz3cjzA61JdqMLoWXeB2+8=
