@@ -258,7 +258,7 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				}
 
 				// Set tooltip
-				rawConfiguration.Tooltip = expandDashboardWidgetConfigurationTooltipInput(d, pageIndex, widgetIndex)
+				rawConfiguration.Tooltip = expandDashboardWidgetConfigurationTooltipInput(d, pageIndex, widgetIndex, "widget_area")
 
 				// Set chart styles (area supports lineInterpolation, gradient, pointTypes)
 				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesFull(v.(map[string]interface{}))
@@ -405,7 +405,7 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				rawConfiguration.Thresholds = expandDashboardLineWidgetConfigurationThresholdInput(d, pageIndex, widgetIndex)
 
 				// Set tooltip
-				rawConfiguration.Tooltip = expandDashboardWidgetConfigurationTooltipInput(d, pageIndex, widgetIndex)
+				rawConfiguration.Tooltip = expandDashboardWidgetConfigurationTooltipInput(d, pageIndex, widgetIndex, "widget_line")
 
 				// Set chart styles (line supports lineInterpolation, lineWidths, pointTypes)
 				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesFull(v.(map[string]interface{}))
@@ -549,7 +549,7 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				}
 
 				// Set tooltip
-				rawConfiguration.Tooltip = expandDashboardWidgetConfigurationTooltipInput(d, pageIndex, widgetIndex)
+				rawConfiguration.Tooltip = expandDashboardWidgetConfigurationTooltipInput(d, pageIndex, widgetIndex, "widget_stacked_bar")
 
 				// Set chart styles (stacked_bar supports gradient and chartTypes; no lineWidths/pointTypes/lineInterpolation)
 				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesFull(v.(map[string]interface{}))
@@ -2446,9 +2446,9 @@ func validateWidgetDataFormatterStructure(d *schema.ResourceDiff, errorsList *[]
 	}
 }
 
-func expandDashboardWidgetConfigurationTooltipInput(d *schema.ResourceData, pageIndex int, widgetIndex int) *dashboards.DashboardWidgetTooltip {
+func expandDashboardWidgetConfigurationTooltipInput(d *schema.ResourceData, pageIndex int, widgetIndex int, widgetType string) *dashboards.DashboardWidgetTooltip {
 
-	tooltipPath := fmt.Sprintf("page.%d.widget_line.%d.tooltip", pageIndex, widgetIndex)
+	tooltipPath := fmt.Sprintf("page.%d.%s.%d.tooltip", pageIndex, widgetType, widgetIndex)
 	if tooltipData, ok := d.GetOk(tooltipPath); ok && len(tooltipData.([]interface{})) > 0 {
 		tooltipList := tooltipData.([]interface{})
 		if len(tooltipList) > 0 && tooltipList[0] != nil {
