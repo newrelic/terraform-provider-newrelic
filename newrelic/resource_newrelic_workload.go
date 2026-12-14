@@ -249,6 +249,7 @@ func resourceNewRelicWorkload() *schema.Resource {
 			"resources": {
 				Type:        schema.TypeSet,
 				Optional:    true,
+				MinItems:    1,
 				Description: "A list of resources associated to the workload.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{

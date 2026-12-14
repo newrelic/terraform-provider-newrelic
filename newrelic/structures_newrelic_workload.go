@@ -445,8 +445,10 @@ func flattenWorkload(workload *workloads.WorkloadCollection, d *schema.ResourceD
 		}
 	}
 
-	if err := d.Set("resources", flattenWorkloadResources(workload.Resources)); err != nil {
-		return err
+	if len(workload.Resources) > 0 {
+		if err := d.Set("resources", flattenWorkloadResources(workload.Resources)); err != nil {
+			return err
+		}
 	}
 
 	return nil
