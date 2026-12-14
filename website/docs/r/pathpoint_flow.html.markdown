@@ -255,8 +255,6 @@ stage_kpis {
 }
 ```
 
--> **NOTE:** Cross-account KPIs — setting `account_id` on a `kpis`/`stage_kpis` block to an account other than the flow's own — are not yet supported in Public Preview.
-
 ### Health
 
 Health can be evaluated at the flow, stage, and step level.
@@ -353,8 +351,6 @@ KPIs are numeric metrics derived from NRQL queries, displayed as scorecards abov
 * `account_id` - (Optional) The account whose data this KPI queries. Defaults to the flow's account ID.
 * `query` - (Required) The NRQL query definition for this KPI. See [Nested `query` blocks](#nested-query-blocks) below for details.
 * `metric_query` - (Computed) The resolved NRQL metric query string synthesized by the API from the `query` block. Read-only.
-
--> **NOTE:** Cross-account KPIs — setting `account_id` to an account other than the flow's own account — are not yet supported in Public Preview.
 
 ### Nested `query` blocks
 
