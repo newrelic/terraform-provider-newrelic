@@ -11,9 +11,9 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"testing"
 	"sync"
 	"sync/atomic"
+	"testing"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
