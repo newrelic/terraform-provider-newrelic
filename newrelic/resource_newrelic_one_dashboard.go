@@ -502,7 +502,7 @@ func dashboardWidgetChartStylesLineWidthsSchema() *schema.Schema {
 					Type:         schema.TypeInt,
 					Optional:     true,
 					Description:  "Global line width for all series. Accepted values are 1, 2, 3, 4.",
-					ValidateFunc: validation.IntBetween(0, 4),
+					ValidateFunc: validation.IntBetween(1, 4),
 				},
 				"series_overrides": {
 					Type:     schema.TypeList,
@@ -518,7 +518,7 @@ func dashboardWidgetChartStylesLineWidthsSchema() *schema.Schema {
 								Type:         schema.TypeInt,
 								Optional:     true,
 								Description:  "Line width for this series. Accepted values are 1, 2, 3, 4.",
-								ValidateFunc: validation.IntBetween(0, 4),
+								ValidateFunc: validation.IntBetween(1, 4),
 							},
 						},
 					},
