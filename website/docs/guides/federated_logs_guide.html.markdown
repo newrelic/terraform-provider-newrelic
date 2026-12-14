@@ -214,9 +214,13 @@ Key variables:
 * `data_retention_enabled` (Optional) — When `true`, the module deploys a Glue job that deletes data older than the per-table `retention_in_days`. Default is `true` (`false` in the underlying module — set explicitly when you need pruning).
 * `snapshot_tagging_enabled` (Optional) — When `true`, tags each table's current snapshot daily. Default is `true`.
 * `enable_dashboard` (Optional) — When `true`, deploys the Federated Logs monitoring dashboard. Set to `false` to skip it. Default is `true`.
-* `default_table_setting` (Optional) — Iceberg parameters and optimizer settings for the default partition's table.
+* `default_table_setting` (Optional) — Iceberg parameters and optimizer settings for the default partition's table. `table_parameters` apply at table creation only; see the note below.
 * `partition_tables` (Optional) — Map of additional partition tables; each entry may override `retention_in_days`, `table_parameters`, `optimizer_configuration`, `routing_expression`, and `description`. Each entry becomes a `newrelic_federated_logs_partition` under the setup.
-* `e2e_validation_config` (Optional) — When enabled, the module deploys an AWS Lambda that POSTs a synthetic log through your PCG endpoint, polls NRDB for the log, and reports `HEALTHY` / `UNHEALTHY` back to New Relic. Useful in CI/CD to gate `terraform apply` on a working data path.
+
+**NOTE:** `table_parameters` are applied only when a table is first created. After the table exists, changing or removing a key in `table_parameters` (or upgrading to a module release with different defaults) has no effect on that table, and `terraform plan` shows no diff. This prevents Terraform from overwriting the table's schema, which grows at runtime as new log attributes arrive. `optimizer_configuration` behaves differently — changes to it are applied to existing tables on the next `terraform apply`.
+
+To change a property on an existing table, update it through an Iceberg-aware engine such as Apache Spark (`ALTER TABLE ... SET TBLPROPERTIES`) or PyIceberg. Avoid modifying `schema.name-mapping.default`, which the module and the ingest pipeline maintain.
+* `e2e_validation_config` (Optional) — When enabled, the module deploys an AWS Lambda that POSTs a synthetic log through your PCG endpoint, polls NRDB for the log, and reports `HEALTHY` / `UNHEALTHY` back to New Relic.
 
 Useful outputs:
 
@@ -259,7 +263,7 @@ If you'd rather validate from the UI, the setup wizard's **Simulate test log rec
 <a id="adding-partitions"></a>
 ### Add partitions to an existing setup
 
-Add new partitions by extending the `partition_tables` map on your existing `federated_logs` module — no need to declare standalone `newrelic_federated_logs_partition` resources. Each new entry creates the Glue table and the matching `newrelic_federated_logs_partition` entity together as a single unit.
+Add new partitions by extending the `partition_tables` map on your existing `federated_logs` module — no need to declare standalone `newrelic_federated_logs_partition` resources. Each new entry creates the partition's S3 folder, Glue table, table optimizers, and the matching `newrelic_federated_logs_partition` entity together as a single unit.
 
 ```hcl
 module "federated_logs" {
@@ -282,7 +286,7 @@ module "federated_logs" {
 }
 ```
 
-Each entry in `partition_tables` may optionally override `retention_in_days`, `description`, `routing_expression`, `table_parameters`, and `optimizer_configuration`. Apply the change with the usual `terraform plan` / `terraform apply`; the new partition becomes visible in the New Relic UI under **Logs > Data Partitions > Federated Logs**.
+Each entry in `partition_tables` may optionally override `retention_in_days`, `description`, `routing_expression`, `table_parameters`, and `optimizer_configuration`. Apply the change with the usual `terraform plan` / `terraform apply`; the new partition becomes visible in the New Relic UI under **Logs > Data Partitions > Federated Logs**. A new partition's table is created with the `table_parameters` in effect at that time; existing tables keep the values they were created with and are unaffected.
 
 As with the initial setup, a new partition only starts receiving logs once you define its routing condition and roll the gateway configuration out from the wizard. The product docs cover the same steps for partitions in [Set up routing conditions](https://docs.newrelic.com/docs/logs/federated-logs/set-up-and-configure-federated-logs/#routing-condition) and [Update gateway configuration](https://docs.newrelic.com/docs/logs/federated-logs/set-up-and-configure-federated-logs/#deploy-configuration).
 
@@ -297,14 +301,18 @@ SELECT * FROM Log_federated SINCE 1 hour ago
 
 See [Query federated logs](https://docs.newrelic.com/docs/logs/federated-logs/query-federated-logs/) in the product docs for more examples.
 
-The S3 bucket, Glue catalog database, partition folder objects, and Iceberg tables are all declared with `lifecycle { prevent_destroy = true }`, so `terraform destroy` will refuse to remove them and abort the plan. This is intentional: it keeps your historical log data from being accidentally deleted. In both scenarios below, the storage resources stay intact in AWS while everything else is deprovisioned cleanly.
+The S3 bucket, Glue catalog database, partition folder objects, and Iceberg tables are all declared with `lifecycle { prevent_destroy = true }`, so `terraform destroy` will refuse to remove them and abort the plan. This is intentional: it keeps your historical log data from being accidentally deleted.
 
 <a id="delete-setup"></a>
 ### Delete a setup
 
-1. **Comment out the existing `module "federated_logs"` block.** While the module declaration is present, Terraform considers all of its resources to be under active management and will reject `removed` blocks pointing at the same addresses. Commenting or deleting the module block first makes those addresses removable.
+**Always start decommissioning from the New Relic UI, not Terraform.** The UI stops routing first by deploying the updated gateway configuration, and only then provides the Terraform to clean up AWS. Running Terraform first can remove resources while the gateway is still routing logs to them.
 
-2. **Add `removed` blocks** for the protected storage resources so Terraform drops them from state without destroying them in AWS:
+1. In New Relic, go to **Logs > Data Partitions > Federated Logs**, open the setup's menu, and select **Decommission**. Refer to [Decommission a setup](https://docs.newrelic.com/docs/logs/federated-logs/manage-setups/#decommission) in the product docs.
+
+2. Complete the deployment step in the UI. The setup shows **Decommissioning** until the gateway configuration is deployed, then **Decommissioned**.
+
+3. Apply the clean-up Terraform provided in the last step of the UI flow. It removes the IAM roles, Glue jobs, table optimizers, and EventBridge rule, and keeps your S3 bucket, Glue database, and Iceberg tables by dropping them from state with `removed` blocks:
 
    ```hcl
    removed {
@@ -323,10 +331,14 @@ The S3 bucket, Glue catalog database, partition folder objects, and Iceberg tabl
    }
    ```
 
-3. Run `terraform plan` and `terraform apply`. The New Relic setup and its partitions remain visible in the UI but are no longer editable or queryable; the S3 bucket and Glue tables stay intact.
+   **NOTE:** `removed` blocks require **Terraform >= 1.7.0**.
+
+Your stored logs are preserved. To delete them, remove the S3 bucket manually after step 3; Terraform no longer manages it.
 
 <a id="delete-partition"></a>
 ### Delete a partition
+
+**NOTE:** Partition decommissioning is not yet supported through the New Relic UI. Use the Terraform steps below to remove a partition. The `removed` blocks require **Terraform >= 1.7.0**.
 
 **Naming convention.** The S3 folder and Glue table for a partition follow the pattern `newrelic_fed_logs_<setup_name>_<partition_name>`, where any hyphens in the setup name are converted to underscores. For example, setup `demo-setup` + partition `log_compliance` produces:
 
@@ -362,6 +374,6 @@ Use this exact name in the `from` addresses of the `moved` blocks below.
    }
    ```
 
-   The `moved` blocks rename the `for_each`-keyed protected resources to standalone addresses; the `removed` blocks then drop those addresses from state without deleting them in AWS. The remaining partition resource (`newrelic_federated_logs_partition` entity) is removed normally.
+   The `moved` blocks rename the `for_each`-keyed protected resources to standalone addresses; the `removed` blocks then drop those addresses from state without deleting them in AWS. The partition's other resources (its table optimizers) are removed normally and its `newrelic_federated_logs_partition` entity is marked for decommissioning.
 
-3. Run `terraform plan` and `terraform apply`. The partition is removed from the New Relic UI, but its S3 folder and Glue table are preserved.
+3. Run `terraform plan` and `terraform apply`. The partition's S3 folder and Glue table are preserved in AWS.
