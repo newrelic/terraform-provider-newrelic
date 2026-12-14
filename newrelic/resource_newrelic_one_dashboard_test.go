@@ -2161,3 +2161,171 @@ resource "newrelic_one_dashboard" "bar" {
 }
 `, dashboardName)
 }
+
+// TestAccNewRelicOneDashboard_Formulas tests create, update, and import of the formulas block
+// on a widget_line widget. Covers: round-trip on create, expression update, reducing formula
+// count, and import state verification.
+func TestAccNewRelicOneDashboard_Formulas(t *testing.T) {
+	rName := fmt.Sprintf("tf-test-%s", acctest.RandString(5))
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicOneDashboardDestroy,
+		Steps: []resource.TestStep{
+			// Step 1: Create — two formulas, first with alias, second without
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_WithFormulas(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.formula_test", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.#", "2"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.0.expression", "q1 + q2"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.0.alias", "Total"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.1.expression", "q1 - q2"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.1.alias", ""),
+				),
+			},
+			// Step 2: Update — change formula expressions, verify new values round-trip
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_WithFormulasUpdated(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.formula_test", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.#", "2"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.0.expression", "q1 * 2"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.0.alias", "Doubled"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.1.expression", "q2 / 2"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.1.alias", "Halved"),
+				),
+			},
+			// Step 3: Reduce — remove one formula, verify count drops to 1
+			{
+				Config: testAccCheckNewRelicOneDashboardConfig_WithFormulasReduced(rName, strconv.Itoa(testAccountID)),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.formula_test", 0),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.#", "1"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.0.expression", "q1 + q2"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.formula_test", "page.0.widget_line.0.formulas.0.alias", "Total"),
+				),
+			},
+			// Step 4: Import state verification
+			{
+				ResourceName:      "newrelic_one_dashboard.formula_test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccCheckNewRelicOneDashboardConfig_WithFormulas(dashboardName string, accountID string) string {
+	return `
+resource "newrelic_one_dashboard" "formula_test" {
+  name        = "` + dashboardName + `"
+  permissions = "private"
+
+  page {
+    name = "` + dashboardName + `_page"
+
+    widget_line {
+      title  = "Formulas test widget"
+      row    = 1
+      column = 1
+      height = 3
+      width  = 12
+
+      nrql_query {
+        account_id = ` + accountID + `
+        query      = "FROM Transaction SELECT average(duration) TIMESERIES"
+      }
+
+      nrql_query {
+        account_id = ` + accountID + `
+        query      = "FROM Transaction SELECT count(*) TIMESERIES"
+      }
+
+      formulas {
+        expression = "q1 + q2"
+        alias      = "Total"
+      }
+
+      formulas {
+        expression = "q1 - q2"
+      }
+    }
+  }
+}`
+}
+
+func testAccCheckNewRelicOneDashboardConfig_WithFormulasUpdated(dashboardName string, accountID string) string {
+	return `
+resource "newrelic_one_dashboard" "formula_test" {
+  name        = "` + dashboardName + `"
+  permissions = "private"
+
+  page {
+    name = "` + dashboardName + `_page"
+
+    widget_line {
+      title  = "Formulas test widget"
+      row    = 1
+      column = 1
+      height = 3
+      width  = 12
+
+      nrql_query {
+        account_id = ` + accountID + `
+        query      = "FROM Transaction SELECT average(duration) TIMESERIES"
+      }
+
+      nrql_query {
+        account_id = ` + accountID + `
+        query      = "FROM Transaction SELECT count(*) TIMESERIES"
+      }
+
+      formulas {
+        expression = "q1 * 2"
+        alias      = "Doubled"
+      }
+
+      formulas {
+        expression = "q2 / 2"
+        alias      = "Halved"
+      }
+    }
+  }
+}`
+}
+
+func testAccCheckNewRelicOneDashboardConfig_WithFormulasReduced(dashboardName string, accountID string) string {
+	return `
+resource "newrelic_one_dashboard" "formula_test" {
+  name        = "` + dashboardName + `"
+  permissions = "private"
+
+  page {
+    name = "` + dashboardName + `_page"
+
+    widget_line {
+      title  = "Formulas test widget"
+      row    = 1
+      column = 1
+      height = 3
+      width  = 12
+
+      nrql_query {
+        account_id = ` + accountID + `
+        query      = "FROM Transaction SELECT average(duration) TIMESERIES"
+      }
+
+      nrql_query {
+        account_id = ` + accountID + `
+        query      = "FROM Transaction SELECT count(*) TIMESERIES"
+      }
+
+      formulas {
+        expression = "q1 + q2"
+        alias      = "Total"
+      }
+    }
+  }
+}`
+}
