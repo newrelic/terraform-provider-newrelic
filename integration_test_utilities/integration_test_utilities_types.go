@@ -24,6 +24,7 @@ var ProductMappingTypes = struct {
 	INGEST               ProductMapping
 	KeyTransactions      ProductMapping
 	LoggingIntegrations  ProductMapping
+	LookupTables         ProductMapping
 	NGEP                 ProductMapping
 	PATHPOINT            ProductMapping
 	SYNTHETICS           ProductMapping
@@ -44,6 +45,7 @@ var ProductMappingTypes = struct {
 	INGEST:               "INGEST",
 	KeyTransactions:      "KEY_TRANSACTIONS",
 	LoggingIntegrations:  "LOGGING_INTEGRATIONS",
+	LookupTables:         "LOOKUP_TABLES",
 	NGEP:                 "NGEP",
 	PATHPOINT:            "PATHPOINT",
 	SYNTHETICS:           "SYNTHETICS",
@@ -112,6 +114,9 @@ var productMappings = map[ProductMapping][]string{
 		"obfuscation",
 		"federated_logs",
 		"aws_connection",
+	},
+	ProductMappingTypes.LookupTables: {
+		"lookup_table",
 	},
 	ProductMappingTypes.NGEP: {
 		"pipeline_cloud_rule",
