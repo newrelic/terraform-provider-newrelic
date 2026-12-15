@@ -91,6 +91,12 @@ data_source_newrelic_notifications_destination.go:
 data_source_newrelic_notifications_destination_test.go:
   test: true
   product_mapping: WORKFLOW_INTEGRATIONS
+data_source_newrelic_nrql_alert_condition_template.go:
+  test: false
+  product_mapping: ALERTS
+data_source_newrelic_nrql_alert_condition_template_unit_test.go:
+  test: true
+  product_mapping: ALERTS
 data_source_newrelic_obfuscation_expression.go:
   test: false
   product_mapping: LOGGING_INTEGRATIONS
@@ -202,6 +208,9 @@ resource_newrelic_aws_connection.go:
 resource_newrelic_aws_connection_test.go:
   test: true
   product_mapping: LOGGING_INTEGRATIONS
+resource_newrelic_aws_connection_unit_test.go:
+  test: true
+  product_mapping: LOGGING_INTEGRATIONS
 resource_newrelic_cardinality_management.go:
   test: false
   product_mapping: INGEST
@@ -236,6 +245,9 @@ resource_newrelic_cloud_aws_integrations.go:
   test: false
   product_mapping: CLOUD
 resource_newrelic_cloud_aws_integrations_test.go:
+  test: true
+  product_mapping: CLOUD
+resource_newrelic_cloud_aws_integrations_unit_test.go:
   test: true
   product_mapping: CLOUD
 resource_newrelic_cloud_aws_link_account.go:
@@ -370,6 +382,12 @@ resource_newrelic_log_parsing_rule.go:
 resource_newrelic_log_parsing_rule_test.go:
   test: true
   product_mapping: LOGGING_INTEGRATIONS
+resource_newrelic_maintenance_window.go:
+  test: false
+  product_mapping: WORKLOADS
+resource_newrelic_maintenance_window_test.go:
+  test: true
+  product_mapping: WORKLOADS
 resource_newrelic_metric_pruning_rule.go:
   test: false
   product_mapping: INGEST
@@ -640,6 +658,12 @@ structures_newrelic_infra_alert_condition.go:
 structures_newrelic_infra_alert_condition_test.go:
   test: true
   product_mapping: ALERTS_DEPRECATED
+structures_newrelic_maintenance_window.go:
+  test: false
+  product_mapping: WORKLOADS
+structures_newrelic_maintenance_window_test.go:
+  test: true
+  product_mapping: WORKLOADS
 structures_newrelic_monitor_downtime.go:
   test: false
   product_mapping: SYNTHETICS
@@ -666,6 +690,12 @@ structures_newrelic_notifications_destination_test.go:
   product_mapping: WORKFLOW_INTEGRATIONS
 structures_newrelic_nrql_alert_condition.go:
   test: false
+  product_mapping: ALERTS
+structures_newrelic_nrql_alert_condition_template.go:
+  test: false
+  product_mapping: ALERTS
+structures_newrelic_nrql_alert_condition_template_unit_test.go:
+  test: true
   product_mapping: ALERTS
 structures_newrelic_nrql_alert_condition_test.go:
   test: true
