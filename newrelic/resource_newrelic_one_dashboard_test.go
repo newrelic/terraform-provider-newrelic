@@ -384,7 +384,7 @@ func TestAccNewRelicOneDashboard_InvalidTooltipMode(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config:      testAccCheckNewRelicOneDashboardConfig_InvalidTooltipNRQL(rName),
-				ExpectError: regexp.MustCompile(`expected page.0.widget_line.0.tooltip.0.mode to be one of \[all single hidden\], got invalid`),
+				ExpectError: regexp.MustCompile(`expected page.0.widget_line.0.tooltip.0.mode to be one of \["all" "single" "hidden"\], got invalid`),
 			},
 		},
 	})
@@ -399,7 +399,7 @@ func TestAccNewRelicOneDashboard_InvalidBillboardAlignment(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config:      testAccCheckNewRelicOneDashboardConfig_InvalidBillboardAlignment(rName),
-				ExpectError: regexp.MustCompile(`expected page.0.widget_billboard.0.billboard_settings.0.visual.0.alignment to be one of \[stacked inline\], got test_alignment`),
+				ExpectError: regexp.MustCompile(`expected page.0.widget_billboard.0.billboard_settings.0.visual.0.alignment to be one of \["stacked" "inline"\], got test_alignment`),
 			},
 		},
 	})
@@ -414,7 +414,7 @@ func TestAccNewRelicOneDashboard_InvalidBillboardDisplay(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config:      testAccCheckNewRelicOneDashboardConfig_InvalidBillboardDisplay(rName),
-				ExpectError: regexp.MustCompile(`expected page.0.widget_billboard.0.billboard_settings.0.visual.0.display to be one of \[auto all none label value\], got test_display`),
+				ExpectError: regexp.MustCompile(`expected page.0.widget_billboard.0.billboard_settings.0.visual.0.display to be one of \["auto" "all" "none" "label" "value"\], got test_display`),
 			},
 		},
 	})
