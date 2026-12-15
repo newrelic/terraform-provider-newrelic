@@ -1,3 +1,17 @@
+<a name="v3.103.1"></a>
+## [v3.103.1] - 0001-01-01
+<a name="v3.103.0"></a>
+## [v3.103.0] - 2026-12-14
+### Bug Fixes
+- **dashboards:** add formulas support for arithmetic operations on widget series ([#3298](https://github.com/newrelic/terraform-provider-newrelic/issues/3298))
+- **logconfigurations:** parallelize and loop data partition cleanup in testacc ([#3305](https://github.com/newrelic/terraform-provider-newrelic/issues/3305))
+
+### Documentation Updates
+- **pathpoint:** update kpi limitations ([#3304](https://github.com/newrelic/terraform-provider-newrelic/issues/3304))
+
+### Features
+- **alerts:** create NRQL alert conditions from Smart Alerts templates (NR-644873) ([#3295](https://github.com/newrelic/terraform-provider-newrelic/issues/3295))
+
 <a name="v3.102.4"></a>
 ## [v3.102.4] - 2026-12-01
 ### Bug Fixes
@@ -3022,7 +3036,9 @@ new synthetics resources use GraphQL API schema
 ## [v0.1.1] - 2017-08-02
 <a name="v0.1.0"></a>
 ## v0.1.0 - 2017-06-21
-[Unreleased]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.4...HEAD
+[Unreleased]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.103.1...HEAD
+[v3.103.1]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.103.0...v3.103.1
+[v3.103.0]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.4...v3.103.0
 [v3.102.4]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.3...v3.102.4
 [v3.102.3]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.2...v3.102.3
 [v3.102.2]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.1...v3.102.2

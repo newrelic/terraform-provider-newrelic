@@ -273,6 +273,9 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 					}
 				}
 
+				// Set formulas (arithmetic operations)
+				rawConfiguration.Formulas = expandDashboardWidgetFormulas(v.(map[string]interface{}))
+
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
 				if err != nil {
 					return nil, err
@@ -288,6 +291,9 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				if err != nil {
 					return nil, err
 				}
+
+				// Set formulas (arithmetic operations)
+				rawConfiguration.Formulas = expandDashboardWidgetFormulas(v.(map[string]interface{}))
 
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
 				if err != nil {
@@ -314,6 +320,9 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 
 				// Set chart styles (billboard widget supports line_interpolation only)
 				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesLineInterpolation(v.(map[string]interface{}))
+
+				// Set formulas (arithmetic operations)
+				rawConfiguration.Formulas = expandDashboardWidgetFormulas(v.(map[string]interface{}))
 
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
 				if err != nil {
@@ -407,6 +416,9 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				// Set chart styles
 				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesLineInterpolation(v.(map[string]interface{}))
 
+				// Set formulas (arithmetic operations)
+				rawConfiguration.Formulas = expandDashboardWidgetFormulas(v.(map[string]interface{}))
+
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
 				if err != nil {
 					return nil, err
@@ -441,6 +453,9 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 
 				// Set chart styles
 				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesGradient(v.(map[string]interface{}))
+
+				// Set formulas (arithmetic operations)
+				rawConfiguration.Formulas = expandDashboardWidgetFormulas(v.(map[string]interface{}))
 
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
 				if err != nil {
@@ -518,6 +533,9 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 
 				// Set chart styles
 				rawConfiguration.ChartStyles = expandDashboardWidgetChartStylesGradient(v.(map[string]interface{}))
+
+				// Set formulas (arithmetic operations)
+				rawConfiguration.Formulas = expandDashboardWidgetFormulas(v.(map[string]interface{}))
 
 				widget.RawConfiguration, err = json.Marshal(rawConfiguration)
 				if err != nil {
@@ -1491,10 +1509,18 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 		if rawCfg.Tooltip != nil {
 			out["tooltip"] = flattenDashboardWidgetTooltip(rawCfg.Tooltip)
 		}
+
+		if formulas := flattenDashboardWidgetFormulas(rawCfg.Formulas); formulas != nil {
+			out["formulas"] = formulas
+		}
 	case "viz.bar":
 		widgetType = "widget_bar"
 		out["nrql_query"] = flattenDashboardWidgetNRQLQuery(&rawCfg.NRQLQueries)
 		out["filter_current_dashboard"] = filterCurrentDashboard
+
+		if formulas := flattenDashboardWidgetFormulas(rawCfg.Formulas); formulas != nil {
+			out["formulas"] = formulas
+		}
 	case "viz.billboard":
 		widgetType = "widget_billboard"
 		out["nrql_query"] = flattenDashboardWidgetNRQLQuery(&rawCfg.NRQLQueries)
@@ -1526,6 +1552,10 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 
 		if rawCfg.BillboardSettings != nil {
 			out["billboard_settings"] = flattenDashboardWidgetBillboardSettings(rawCfg.BillboardSettings)
+		}
+
+		if formulas := flattenDashboardWidgetFormulas(rawCfg.Formulas); formulas != nil {
+			out["formulas"] = formulas
 		}
 
 	case "viz.bullet":
@@ -1571,6 +1601,10 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 			out["tooltip"] = flattenDashboardWidgetTooltip(rawCfg.Tooltip)
 		}
 
+		if formulas := flattenDashboardWidgetFormulas(rawCfg.Formulas); formulas != nil {
+			out["formulas"] = formulas
+		}
+
 	case "viz.markdown":
 		widgetType = "widget_markdown"
 		out["text"] = rawCfg.Text
@@ -1581,10 +1615,18 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 		if rawCfg.Tooltip != nil {
 			out["tooltip"] = flattenDashboardWidgetTooltip(rawCfg.Tooltip)
 		}
+
+		if formulas := flattenDashboardWidgetFormulas(rawCfg.Formulas); formulas != nil {
+			out["formulas"] = formulas
+		}
 	case "viz.pie":
 		widgetType = "widget_pie"
 		out["nrql_query"] = flattenDashboardWidgetNRQLQuery(&rawCfg.NRQLQueries)
 		out["filter_current_dashboard"] = filterCurrentDashboard
+
+		if formulas := flattenDashboardWidgetFormulas(rawCfg.Formulas); formulas != nil {
+			out["formulas"] = formulas
+		}
 	case "viz.table":
 		widgetType = "widget_table"
 		out["nrql_query"] = flattenDashboardWidgetNRQLQuery(&rawCfg.NRQLQueries)
@@ -2254,4 +2296,52 @@ func flattenDashboardWidgetBillboardSettings(billboardSettings *dashboards.Dashb
 
 	billboardSettingsFetchedInterface = append(billboardSettingsFetchedInterface, billboardSettingsFetched)
 	return billboardSettingsFetchedInterface
+}
+
+func expandDashboardWidgetFormulas(w map[string]interface{}) []*dashboards.DashboardWidgetFormula {
+	formulasInterface, ok := w["formulas"]
+	if !ok {
+		return nil
+	}
+	formulasList, ok := formulasInterface.([]interface{})
+	if !ok || len(formulasList) == 0 {
+		return nil
+	}
+	out := make([]*dashboards.DashboardWidgetFormula, 0, len(formulasList))
+	for _, f := range formulasList {
+		fm, ok := f.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		formula := &dashboards.DashboardWidgetFormula{}
+		if expr, ok := fm["expression"].(string); ok {
+			formula.Expression = expr
+		}
+		if alias, ok := fm["alias"].(string); ok {
+			formula.Alias = alias
+		}
+		out = append(out, formula)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func flattenDashboardWidgetFormulas(formulas []*dashboards.DashboardWidgetFormula) []interface{} {
+	if len(formulas) == 0 {
+		return nil
+	}
+	out := make([]interface{}, 0, len(formulas))
+	for _, f := range formulas {
+		if f == nil {
+			continue
+		}
+		m := map[string]interface{}{
+			"expression": f.Expression,
+			"alias":      f.Alias,
+		}
+		out = append(out, m)
+	}
+	return out
 }
