@@ -1,9 +1,28 @@
 #!/bin/sh
 
+# go-commitlinter always reads ./.git/COMMIT_EDITMSG. In a linked worktree ./.git is a file, not a
+# directory, so lint a copy of the message ($1) laid out the way the linter expects.
+lint_cmd=""
+if [ -f .git ]; then
+    lint_dir=$(mktemp -d)
+    trap 'rm -rf "$lint_dir"' EXIT
+    mkdir "$lint_dir/.git"
+    cp "$1" "$lint_dir/.git/COMMIT_EDITMSG"
+    lint_cmd="cd $lint_dir && go-commitlinter"
+fi
+
+run_lint() {
+    if [ -n "$lint_cmd" ]; then
+        make lint-commit COMMIT_LINT_CMD="$lint_cmd"
+    else
+        make lint-commit
+    fi
+}
+
 echo
 echo "Checking commit message format..."
 echo
-if ! make lint-commit; then
+if ! run_lint; then
     echo "See: https://www.conventionalcommits.org"
     echo "\033[31m============================================================================="
     exit 1
