@@ -102,18 +102,6 @@ resource "newrelic_one_dashboard" "example" {
 
 ---
 
-## Generating Dashboard Configuration
-
-You can generate a Terraform configuration for an existing dashboard using the [New Relic CLI](https://github.com/newrelic/newrelic-cli):
-
-```shell
-newrelic utils terraform dashboard --dashboardGuid <YOUR_DASHBOARD_GUID> --accountId <YOUR_ACCOUNT_ID>
-```
-
-This command introspects the dashboard via the NerdGraph API and outputs a `newrelic_one_dashboard` resource block that you can paste directly into your Terraform configuration. It is a useful starting point when migrating existing dashboards to infrastructure-as-code.
-
----
-
 ## Resource Arguments
 
 The following arguments are supported by the `newrelic_one_dashboard` resource.
@@ -142,20 +130,90 @@ The following attributes are computed and exported after the resource is created
 
 ## Dashboard Pages: Schema
 
-<details>
-<summary>page</summary>
-
 Each `page` block defines one tab of the dashboard. Dashboards must have at least one page, and each page can contain any number of widget blocks.
 
 | Argument | Required | Type | Description |
 |----------|----------|------|-------------|
 | `name` | Yes | string | The page title, shown as the tab label at the top of the dashboard. |
 | `description` | No | string | A short description of the page, visible in the page settings panel. |
-| `guid` | — | string | Computed. The entity GUID assigned to this page by New Relic. |
 
 Each page may contain any number of widget blocks. See [Widget Types](#dashboard-pages-widgets-and-supported-types).
 
-</details>
+### Understanding the Dashboard Structure
+
+A `newrelic_one_dashboard` resource has a fixed three-level hierarchy. Understanding this structure helps you avoid common configuration errors such as widget drift and ordering issues.
+
+```hcl
+resource "newrelic_one_dashboard" "example" {
+  # Level 1 — Dashboard
+  # Top-level attributes: name, permissions, account_id, description.
+  # Also contains variable blocks (dashboard-level template variables).
+  name        = "My Dashboard"
+  permissions = "public_read_only"
+
+  variable {
+    # Dashboard-level template variables are defined here, at Level 1.
+    # They are referenced in widget NRQL queries as {{variableName}}.
+    name  = "appName"
+    type  = "nrql"
+    title = "Application"
+    # ...
+  }
+
+  page {
+    # Level 2 — Page
+    # Each page block is one tab of the dashboard.
+    # A dashboard must have at least one page.
+    # Pages are displayed in the order they appear in the configuration.
+    name = "Overview"
+
+    widget_line {
+      # Level 3 — Widget
+      # Widget blocks live inside a page block.
+      # Each widget is positioned by row, column, width, and height.
+      # Widgets must be listed in row-then-column order to avoid drift.
+      title  = "Transaction Duration"
+      row    = 1
+      column = 1
+      width  = 12
+      height = 4
+
+      nrql_query {
+        account_id = var.account_id
+        query      = "FROM Transaction SELECT average(duration) TIMESERIES"
+      }
+    }
+
+    widget_billboard {
+      title  = "Error Rate"
+      row    = 5   # starts after the line widget above (row 1, height 4)
+      column = 1
+      width  = 4
+      height = 3
+
+      nrql_query {
+        account_id = var.account_id
+        query      = "FROM Transaction SELECT percentage(count(*), WHERE error IS true)"
+      }
+
+      critical = "5"
+      warning  = "2"
+    }
+  }
+
+  page {
+    # A second page — adds another tab to the dashboard.
+    name = "Infrastructure"
+    # ... more widgets
+  }
+}
+```
+
+**Key rules for structuring a dashboard:**
+
+- **Level 1 — Dashboard:** The `newrelic_one_dashboard` resource itself. Set the name, permissions, and any dashboard-level `variable` blocks here. Variables defined at this level are available to all widgets on all pages.
+- **Level 2 — Page:** Each `page` block creates one tab. A dashboard must have at least one `page`. Pages are rendered in the order they appear in your configuration.
+- **Level 3 — Widget:** Widget blocks (`widget_line`, `widget_billboard`, etc.) live inside a `page` block. Each widget is positioned using `row`, `column`, `width`, and `height`. **Widgets must be listed in ascending row-then-column order** within each page. Out-of-order widget blocks cause Terraform to detect spurious drift on every subsequent `plan` run, even when nothing has changed.
 
 ---
 
@@ -1077,7 +1135,7 @@ This section documents all nested blocks that can appear inside widget or page b
 ### nrql\_query: Nested Attribute Reference
 
 <details>
-<summary>nrql_query</summary>
+<summary><i>nrql_query</i></summary>
 
 Defines a NRQL query for a widget. Most widgets accept multiple `nrql_query` blocks. For an introduction to NRQL, see the [NRQL documentation](https://docs.newrelic.com/docs/query-your-data/nrql-new-relic-query-language/get-started/introduction-nrql-new-relics-query-language/).
 
@@ -1508,6 +1566,11 @@ Keep the following in mind when working with `newrelic_one_dashboard`.
 
 - **Widget ordering:** Widgets must be ordered by row and then by column in your Terraform configuration. Out-of-order widget blocks cause spurious drift on subsequent `terraform plan` runs.
 - **Version-gated features:** Some attributes require a minimum provider version. See [Minimum Version Requirements](#minimum-version-requirements).
+- You can generate a Terraform configuration for an existing dashboard using the [New Relic CLI](https://github.com/newrelic/newrelic-cli). This command introspects the dashboard via the NerdGraph API and outputs a `newrelic_one_dashboard` resource block that you can paste directly into your Terraform configuration. It is a useful starting point when migrating existing dashboards to infrastructure-as-code.
+
+```shell
+newrelic utils terraform dashboard --dashboardGuid <YOUR_DASHBOARD_GUID> --accountId <YOUR_ACCOUNT_ID>
+```
 
 ---
 
@@ -1531,7 +1594,6 @@ Some attributes and features were introduced in specific provider versions. If y
 Related resources and external references.
 
 - [newrelic_one_dashboard_json](one_dashboard_json.html) — manage dashboards using a raw JSON payload instead of HCL blocks
-- [newrelic_one_dashboard_raw](one_dashboard_raw.html) — lower-level raw dashboard management
 - [New Relic NRQL reference](https://docs.newrelic.com/docs/query-your-data/nrql-new-relic-query-language/get-started/introduction-nrql-new-relics-query-language/)
 - [New Relic dashboard variables](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/dashboard-template-variables/)
 - [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/)
