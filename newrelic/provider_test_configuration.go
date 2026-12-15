@@ -11,6 +11,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -453,8 +455,8 @@ func testAccBrowserApplicationsCleanup(t *testing.T) {
 	testAccBrowserApplicationCleanupComplete = true
 }
 
-// Deleting the data partitions as they start with "Log_Test_"
-// Only run if the data partitions limit exceeded
+// Deleting the data partitions as they start with "Log_Test_" or "Log_testName_".
+// Loops in pages of up to 3899 (API cap) until none remain, using 20 parallel deletions.
 func testAccLogDataPartitionsCleanup(t *testing.T) {
 	// Only run cleanup once per test run
 	if testAccCleanupComplete {
@@ -464,28 +466,55 @@ func testAccLogDataPartitionsCleanup(t *testing.T) {
 		PersonalAPIKey: testAccAPIKey,
 	})
 	t.Logf("***** Deleting data partitions ******")
-	dataPartitions, err := client.GetDataPartitionRules(testAccountID)
-	if err != nil {
-		t.Logf("error fetching data partitions: %s", err)
-	}
-	deletedDataPartitionCount := 0
 
-	for _, v := range *dataPartitions {
-		str := string(v.TargetDataPartition)
-		if (strings.Contains(str, "Log_Test_") || strings.Contains(str, "Log_testName_")) && v.Deleted != true {
-			_, err = client.LogConfigurationsDeleteDataPartitionRule(testAccountID, v.ID)
+	var totalDeleted int64
+	for round := 1; ; round++ {
+		dataPartitions, err := client.GetDataPartitionRules(testAccountID)
+		if err != nil {
+			t.Logf("round %d: error fetching data partitions: %s", round, err)
+			break
+		}
 
-			if err == nil {
-				deletedDataPartitionCount++
-				t.Logf("deleted data partition %s (%d/%d)", v.ID, deletedDataPartitionCount, len(*dataPartitions))
+		var toDelete []string
+		for _, v := range *dataPartitions {
+			str := string(v.TargetDataPartition)
+			if (strings.Contains(str, "Log_Test_") || strings.Contains(str, "Log_testName_")) && !v.Deleted {
+				toDelete = append(toDelete, v.ID)
 			}
+		}
+
+		if len(toDelete) == 0 {
+			t.Logf("round %d: no matching rules found — cleanup complete", round)
+			break
+		}
+
+		t.Logf("round %d: deleting %d matching rules in parallel", round, len(toDelete))
+		var wg sync.WaitGroup
+		var deleted int64
+		sem := make(chan struct{}, 20)
+		for _, id := range toDelete {
+			wg.Add(1)
+			go func(ruleID string) {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				if _, err := client.LogConfigurationsDeleteDataPartitionRule(testAccountID, ruleID); err == nil {
+					atomic.AddInt64(&deleted, 1)
+				}
+			}(id)
+		}
+		wg.Wait()
+		atomic.AddInt64(&totalDeleted, deleted)
+		t.Logf("round %d done: deleted %d", round, deleted)
+
+		// If we got fewer than the page cap, we've drained the backlog
+		if len(*dataPartitions) < 3899 {
+			break
 		}
 	}
 
-	t.Logf("testacc cleanup of %d DataPartition complete", deletedDataPartitionCount)
-
+	t.Logf("testacc cleanup of %d DataPartition(s) complete", totalDeleted)
 	testAccCleanupComplete = true
-
 }
 
 // delete the parsing rules

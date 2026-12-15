@@ -3,821 +3,1583 @@ layout: "newrelic"
 page_title: "New Relic: newrelic_one_dashboard"
 sidebar_current: "docs-newrelic-resource-one-dashboard"
 description: |-
-  Create and manage dashboards in New Relic One.
+  Create and manage New Relic One dashboards with multiple pages, variables, and 15 widget types.
 ---
 
 # Resource: newrelic\_one\_dashboard
 
--> **IMPORTANT!**
-When configuring the `newrelic_one_dashboard` resource, it is important to understand that widgets should ideally be sorted by row and column order to maintain the stability and accuracy of your dashboard setup. If this specified order is not adhered to, it can lead to resource drift, which might result in discrepancies between the intended setup and the actual deployed dashboard.
+`newrelic_one_dashboard` creates and manages dashboards in New Relic. Each dashboard can span multiple pages, support dashboard-level template variables, and contain up to 15 different widget types — from time-series charts to treemaps — each driven by [NRQL](https://docs.newrelic.com/docs/query-your-data/nrql-new-relic-query-language/get-started/introduction-nrql-new-relics-query-language/) queries.
 
-## Example Usage: Create a New Relic One Dashboard
+For general documentation on New Relic dashboards, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+## Example Usage
 
 ```hcl
-resource "newrelic_one_dashboard" "exampledash" {
-  name        = "New Relic Terraform Example"
+resource "newrelic_one_dashboard" "example" {
+  name        = "Application Performance"
   permissions = "public_read_only"
 
   page {
-    name = "New Relic Terraform Example"
-
-    widget_table {
-      title  = "List of Transactions"
-      row    = 1
-      column = 4
-      width  = 6
-      height = 3
-
-      refresh_rate = 60000 // data refreshes every 60 seconds
-
-      nrql_query {
-        query = "FROM Transaction SELECT *"
-      }
-
-      initial_sorting {
-        direction = "desc"
-        name      = "timestamp"
-      }
-
-      data_format {
-        name = "duration"
-        type = "decimal"
-      }
-    }
+    name = "Overview"
 
     widget_billboard {
       title  = "Requests per minute"
       row    = 1
       column = 1
-      width  = 6
-      height = 3
-
-      refresh_rate = 60000 // 60 seconds
-
-      data_format {
-        name = "rate"
-        type = "recent-relative"
-      }
-      
-      nrql_query {
-        query = "FROM Transaction SELECT rate(count(*), 1 minute)"
-      }
-
-      billboard_settings {
-        link {
-          new_tab = true
-          title = "Click to view more details"
-          url = "https://example.com"
-        }
-        visual {
-          alignment = "inline"
-          display = "auto"
-        }
-        grid_options {
-          columns = 4
-          label = 6
-          value = 8
-        }
-      }
-    }
-
-    widget_bar {
-      title  = "Average transaction duration, by application"
-      row    = 1
-      column = 7
-      width  = 6
+      width  = 4
       height = 3
 
       nrql_query {
-        account_id = 12345
-        query      = "FROM Transaction SELECT average(duration) FACET appName"
+        account_id = YOUR_ACCOUNT_ID
+        query      = "FROM Transaction SELECT rate(count(*), 1 minute) WHERE appName = {{appName}}"
       }
 
-      # Must be another dashboard GUID
-      linked_entity_guids = ["abc123"]
-    }
-
-    widget_bar {
-      title  = "Average transaction duration, by application"
-      row    = 4
-      column = 1
-      width  = 6
-      height = 3
-
-      refresh_rate = 300000 // 5 minutes
-
-      nrql_query {
-        account_id = 12345
-        query      = "FROM Transaction SELECT average(duration) FACET appName"
-      }
-
-      # Must be another dashboard GUID
-      filter_current_dashboard = true
-
-      # color customization
-      colors {
-        color = "#722727"
-        series_overrides {
-          color = "#722322"
-          series_name = "Node"
-        }
-        series_overrides {
-          color = "#236f70"
-          series_name = "Java"
-        }
-      }
+      critical = "100"
+      warning  = "80"
     }
 
     widget_line {
-      title  = "Average transaction duration and the request per minute, by application"
-      row    = 4
-      column = 7
-      width  = 6
+      title  = "Transaction Duration"
+      row    = 1
+      column = 5
+      width  = 8
       height = 3
 
-      refresh_rate = 30000 // 30 seconds
-
       nrql_query {
-        # multi-account query
-        account_id = jsonencode([1234567, 2345671])
-        query      = "FROM Transaction select max(duration) as 'max duration' where httpResponseCode = '504' timeseries since 5 minutes ago"
+        account_id = YOUR_ACCOUNT_ID
+        query      = "FROM Transaction SELECT average(duration) FACET appName TIMESERIES SINCE 1 hour ago"
       }
 
-      nrql_query {
-        query = "FROM Transaction SELECT rate(count(*), 1 minute)"
+      y_axis_left_scale = "linear"
+
+      chart_styles {
+        line_interpolation = "smooth"
+        line_widths {
+          line_width = 2
+        }
+        point_types {
+          point_type = "circle"
+        }
       }
-      legend_enabled = true
-      ignore_time_range = false
-      y_axis_left_zero = true
-      y_axis_left_min = 0
-      y_axis_left_max = 1
-      
+
       tooltip {
         mode = "single"
       }
-      
-      y_axis_right {
-        y_axis_right_zero   = true
-        y_axis_right_min    = 0
-        y_axis_right_max    = 300
-        y_axis_right_series = ["A", "B"]
-      }
-      
-      is_label_visible = true
-      
-      threshold {
-        name     = "Duration Threshold"
-        from     = 1 
-        to       = 2
-        severity = "critical"
-      }
-
-      threshold {
-        name     = "Duration Threshold Two"
-        from     = 2.1
-        to       = 3.3
-        severity = "warning"
-      }
-      
-      units {
-        unit = "ms"
-        series_overrides {
-          unit = "ms"
-          series_name = "max duration"
-        }
-      }
-
-
     }
 
-    widget_markdown {
-      title  = "Dashboard Note"
-      row    = 7
+    widget_table {
+      title  = "Top Transactions"
+      row    = 4
       column = 1
       width  = 12
-      height = 3
-
-      text = "### Helpful Links\n\n* [New Relic One](https://one.newrelic.com)\n* [Developer Portal](https://developer.newrelic.com)"
-    }
-
-    widget_line {
-      title = "Overall CPU % Statistics"
-      row = 1
-      column = 5
-      height = 3
-      width = 4
+      height = 4
 
       nrql_query {
-        query = <<EOT
-SELECT average(cpuSystemPercent), average(cpuUserPercent), average(cpuIdlePercent), average(cpuIOWaitPercent) FROM SystemSample  SINCE 1 hour ago TIMESERIES
-EOT
-      }
-      facet_show_other_series = false
-      legend_enabled = true
-      ignore_time_range = false
-      y_axis_left_zero = true
-      y_axis_left_min = 0
-      y_axis_left_max = 0
-      null_values {
-        null_value = "default"
-
-        series_overrides {
-          null_value = "remove"
-          series_name = "Avg Cpu User Percent"
-        }
-
-        series_overrides {
-          null_value = "zero"
-          series_name = "Avg Cpu Idle Percent"
-        }
-
-        series_overrides {
-          null_value = "default"
-          series_name = "Avg Cpu IO Wait Percent"
-        }
-
-        series_overrides {
-          null_value = "preserve"
-          series_name = "Avg Cpu System Percent"
-        }
+        account_id = YOUR_ACCOUNT_ID
+        query      = "FROM Transaction SELECT count(*), average(duration) FACET name SINCE 1 day ago"
       }
 
+      hidden_columns {
+        column_name = "timestamp"
+      }
     }
-
   }
 
   variable {
-      default_values     = ["value"]
-      is_multi_selection = true
-      item {
-        title = "item"
-        value = "ITEM"
-      }
-      name = "variable"
-      nrql_query {
-        account_ids = [12345]
-        query       = "FROM Transaction SELECT average(duration) FACET appName"
-      }
-      replacement_strategy = "default"
-      title                = "title"
-      type                 = "nrql"
-      options {
-        show_apply_action = true
-      }
-  }
-}
-```
-See additional [examples](#additional-examples).
-
-## Argument Reference
-
-The following arguments are supported:
-
-  * `name` - (Required) The title of the dashboard.
-  * `page` - (Required) A nested block that describes a page. See [Nested page blocks](#nested-page-blocks) below for details.
-  * `account_id` - (Optional) Determines the New Relic account where the dashboard will be created. Defaults to the account associated with the API key used.
-  * `description` - (Optional) Brief text describing the dashboard.
-  * `permissions` - (Optional) Determines who can see the dashboard in an account. Valid values are `private`, `public_read_only`, or `public_read_write`.  Defaults to `public_read_only`.
-  * `variable` - (Optional) A nested block that describes a dashboard-local variable. See [Nested variable blocks](#nested-variable-blocks) below for details.
-
-## Attribute Reference
-
-In addition to all arguments above, the following attributes are exported:
-
-  * `guid` - The unique entity identifier of the dashboard in New Relic.
-  * `permalink` - The URL for viewing the dashboard.
-
-### Nested `page` blocks
-
-A New Relic One Dashboard is made up of one or more Pages. Each page contains
-various widgets for displaying data.
-
-The following arguments are supported:
-
-  * `name` - (Required) The name of the page. **Note:** If there is only one page, this name will be the name of the Dashboard.
-  * `description` - (Optional) Brief text describing the page.
-  * `widget_area` - (Optional) A nested block that describes an Area widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_bar` - (Optional) A nested block that describes a Bar widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_billboard` - (Optional) A nested block that describes a Billboard widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_bullet` - (Optional) A nested block that describes a Bullet widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_funnel` - (Optional) A nested block that describes a Funnel widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_json` - (Optional) A nested block that describes a JSON widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_heatmap` - (Optional) A nested block that describes a Heatmap widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_histogram` - (Optional) A nested block that describes a Histogram widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_line` - (Optional) A nested block that describes a Line widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_markdown` - (Optional) A nested block that describes a Markdown widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_stacked_bar` - (Optional) A nested block that describes a Stacked Bar widget. See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_pie` - (Optional) A nested block that describes a Pie widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_log_table` - (Optional) A nested block that describes a Log Table widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-  * `widget_table` - (Optional) A nested block that describes a Table widget.  See [Nested widget blocks](#nested-widget-blocks) below for details.
-
-
-In addition to all arguments above, the following attributes are exported:
-
-  * `guid` - The unique entity identifier of the dashboard page in New Relic.
-
-### Nested `widget` blocks
-
-All nested `widget` blocks support the following common arguments:
-
-  * `title` - (Required) A title for the widget.
-  * `row` - (Required) Row position of widget from top left, starting at `1`.
-  * `column` - (Required) Column position of widget from top left, starting at `1`.
-  * `width` - (Optional) Width of the widget.  Valid values are `1` to `12` inclusive.  Defaults to `4`.
-  * `height` - (Optional) Height of the widget.  Valid values are `1` to `12` inclusive.  Defaults to `3`.
-  * `ignore_time_range` - (Optional) With this turned on, the time range in this query will override the time picker on dashboards and other pages. Defaults to `false`.
-  * `facet_show_other_series` - (Optional) Enable or disable the Other group in visualisations. The other group is used if a facet on a query returns more than 2000 items for bar charts, pie charts, and tables. The other group aggregates the rest of the facets. Defaults to `false`
-  * `y_axis_left_min`, `y_axis_left_max` - (Optional) Adjust the Y axis to display the data within certain values by setting a minimum and maximum value for the axis for line charts and area charts. If no customization option is selected, dashboards automatically displays the full Y axis from 0 to the top value plus a margin.
-  * `legend_enabled` - (Optional) With this turned on, the legend will be displayed. Defaults to `true`.
-  * `null_values` - (Optional) A nested block that describes a Null Values. See [Nested Null Values blocks](#nested-null-values-blocks) below for details.
-  * `units` - (Optional) A nested block that describes units on your Y axis. See [Nested Units blocks](#nested-units-blocks) below for details.
-  * `colors` - (Optional) A nested block that describes colors of your charts per series. See [Nested Colors blocks](#nested-colors-blocks) below for details.
-  *  `refresh_rate` - (Optional) This attribute determines the frequency for data refresh specified in milliseconds. Accepted values are `auto` for default value, `0` for no refresh, `5000` for 5 seconds, `30000` for 30 seconds, `60000` for 60 seconds, `300000` for 5 minutes, `1800000` for 30 minutes, `3600000` for 60 minute, `10800000` for 3 hours, `43200000` for 12 hours and `86400000` for 24 hours.
-  * `tooltip` - (Optional) A nested block that describes tooltip configuration for area, line, and stacked bar widgets. See [Nested tooltip blocks](#nested-tooltip-blocks) below for details.
-  * `chart_styles` - (Optional) A nested block that describes chart styling configuration including line interpolation and gradient settings. See [Nested chart_styles blocks](#nested-chart_styles-blocks) below for details. 
-
-Each widget type supports an additional set of arguments:
-
-  * `widget_area`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-  * `widget_bar`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-    * `linked_entity_guids`: (Optional) Related entity GUIDs. Currently only supports Dashboard entity GUIDs.
-    * `filter_current_dashboard`: (Optional) Use this item to filter the current dashboard.
-  * `widget_billboard`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-    * `critical` - (Optional) Threshold above which the displayed value will be styled with a red color.
-    * `warning` - (Optional) Threshold above which the displayed value will be styled with a yellow color.
-    * `billboard_settings` - (Optional) A nested block that describes billboard specific settings. See [Nested billboard\_settings blocks](#nested-billboard_settings-blocks) below for details.
-    * `data_format` - (Optional) A nested block that describes data format. See [Nested data_format blocks](#nested-data_format-blocks) below for details.
-  * `widget_bullet`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-    * `limit` - (Required) Visualization limit for the widget.
-  * `widget_funnel`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-  * `widget_json`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-  * `widget_heatmap`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-    * `linked_entity_guids`: (Optional) Related entity GUIDs. Currently only supports Dashboard entity GUIDs.
-    * `filter_current_dashboard`: (Optional) Use this item to filter the current dashboard.
-  * `widget_histogram`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-  * `widget_line`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-    * `y_axis_left_zero` - (Optional) An attribute that specifies if the values on the graph to be rendered need to be fit to scale, or printed within the specified range from `y_axis_left_min` (or 0 if it is not defined) to `y_axis_left_max`. Use `y_axis_left_zero = true` with a combination of `y_axis_left_min` and `y_axis_left_max` to render values from 0 or the specified minimum to the maximum, and `y_axis_left_zero = false` to fit the graph to scale.
-    * `y_axis_right` - (Optional) An attribute which helps specify the configuration of the Y-Axis displayed on the right side of the line widget. This is a nested block, which includes the following attributes:
-      * `y_axis_right_zero` - (Optional) An attribute that specifies if the values on the graph to be rendered need to be fit to scale, or printed within the specified range from `y_axis_right_min` (or 0 if it is not defined) to `y_axis_right_max`. Use `y_axis_right_zero = true` with a combination of `y_axis_right_min` and `y_axis_right_max` to render values from 0 or the specified minimum to the maximum, and `y_axis_right_zero = false` to fit the graph to scale.
-      * `y_axis_right_min`, `y_axis_right_max` - (Optional) Attributes which help specify a range of minimum and maximum values, which adjust the right Y axis to display the data within the specified minimum and maximum value for the axis. 
-      * `y_axis_right_series` - (Optional) An attribute which takes a list of strings, specifying a selection of series' displayed in the line chart to be adjusted against the values of the right Y-axis.
-    * `threshold` - (Optional) An attribute that helps specify multiple thresholds, each inclusive of a range of values between which the threshold would need to function, the name of the threshold and its severity. Multiple thresholds can be defined in a line widget. The `threshold` attribute requires specifying the following attributes in a nested block - 
-      * `name` - The name of the threshold.
-      * `from` - The value 'from' which the threshold would need to be applied.
-      * `to` - The value until which the threshold would need to be applied.
-      * `severity` - The severity of the threshold, which would affect the visual appearance of the threshold (such as its color) accordingly. The value of this attribute would need to be one of the following - `warning`, `severe`, `critical`, `success`, `unavailable` which correspond to the severity labels _Warning_, _Approaching critical_, _Critical_, _Good_, _Neutral_ in the dropdown that helps specify the severity of thresholds in line widgets in the UI, respectively.
-    * `is_label_visible` - (Optional) A boolean value, which when true, sets the label to be visibly displayed within thresholds. In other words, if this attribute is set to true, the _label always visible_ toggle in the _Thresholds_ section in the settings of the widget is enabled.
-  * `widget_markdown`:
-    * `text` - (Required) The markdown source to be rendered in the widget.
-  * `widget_stacked_bar`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-  * `widget_pie`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-    * `linked_entity_guids`: (Optional) Related entity GUIDs. Currently only supports Dashboard entity GUIDs.
-    * `filter_current_dashboard`: (Optional) Use this item to filter the current dashboard.
-  * `widget_log_table`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-  * `widget_table`
-    * `nrql_query` - (Required) A nested block that describes a NRQL Query. See [Nested nrql\_query blocks (for Widgets)](#nested-nrql_query-blocks-for-widgets) below for details.
-    * `linked_entity_guids`: (Optional) Related entity GUIDs. Currently only supports Dashboard entity GUIDs.
-    * `filter_current_dashboard`: (Optional) Use this item to filter the current dashboard.
-    * `threshold` - (Optional) An attribute that helps specify multiple thresholds, each inclusive of a range of values between which the threshold would need to function, the name of the threshold and its severity. Multiple thresholds can be defined in a table widget. The `threshold` attribute requires specifying the following attributes in a nested block - 
-        * `column_name` - The name of the column in the table, to which the threshold would need to be applied.
-        * `from` - The value 'from' which the threshold would need to be applied.
-        * `to` - The value until which the threshold would need to be applied.
-        * `severity` - The severity of the threshold, which would affect the visual appearance of the threshold (such as its color) accordingly. The value of this attribute would need to be one of the following - `warning`, `severe`, `critical`, `success`, `unavailable` which correspond to the severity labels _Warning_, _Approaching critical_, _Critical_, _Good_, _Neutral_ in the dropdown that helps specify the severity of thresholds in table widgets in the UI, respectively.
-    * `initial_sorting` - (Optional) An attribute that describes the sorting mechanism for the table. This attribute requires specifying the following attributes in a nested block -
-        * `name` - (Required) The name of column to be sorted. Examples of few valid values are `timestamp`, `appId`, `appName`, etc.
-        * `direction` - (Required) Defines the sort order. Accepted values are `asc` for ascending or `desc` for descending.
-    * `data_format` - (Optional) A nested block that describes data format. See [Nested data_format blocks](#nested-data_format-blocks) below for details.
-        
-
-### Nested `data_format` blocks
-
-Nested `data_format` blocks help specify the format of data displayed by a widget per attribute in the data returned by the NRQL query rendering the widget; thereby defining how the data fetched is best interpreted. This is supported for **billboards** and **tables**, as these are the only widgets in dashboards which return single or multi-faceted data that may be formatted based on the type of data returned.
-This attribute requires specifying the following attributes in a nested block -
-
-  * `name` - (Required) This attribute mandates the specification of the column name to be formatted. It identifies which column the data format should be applied to.
-  * `type` - (Required) This attribute sets the format category for your data. Accepted values include - 
-    - `decimal` for numeric values
-    - `date` for date/time values
-    - `duration` for length of time
-    - `recent-relative` for values referencing a relative point in time
-    - `custom` to be used with date/time values, in order to select a specific format the date/time value would need to be rendered as
-    - `humanized` to be used with numeric values, in order to enable Autoformat
-  * `format` - (Optional) This attribute is provided when the `name` is that of a column comprising date/time values and the `type` attribute is set to `custom` defining the specific date format to be applied to your data.
-
-      |     Accepted value  |        Format           |                     
-      |---------------------|-------------------------| 
-      | `%b %d, %Y`         | `MMM DD,YYYY`           | 
-      | `%d/%m/%Y`          | `DD/MM/YYYY(EU)`        | 
-      | `%x`                | `DD/MM/YYYY(USA)`       | 
-      | `%I:%M%p`           | `12-hour format`        | 
-      | `%H:%Mh`            | `24-hour format`        | 
-      | `%H:%Mh UTC (%Z)`   | `24-hour with timezone` | 
-      | `%Y-%m-%dT%X.%L%Z`  | `ISO with timezone`     | 
-      | `%b %d, %Y, %X`     | `MMM DD, YYYY,hh:mm:ss` | 
-      | `%X`                | `hh:mm:ss`              | 
-
-
-  * `precision` - (Optional) This attribute is utilized when the `type` attribute is set to `decimal`, stipulating the precise number of digits after the decimal point for your data.
-
--> **IMPORTANT!**
-  As specified in the description of arguments of `data_format` above, using certain arguments requires using a specific `type` with the arguments, on a case-to-case basis. Please see the examples below for more details on such argument combinations.
-  
-* The following example illustrates using `data_format{}` with values of type `duration`, `recent-relative` and `timestamp` with no additional arguments specified.
-```hcl
- widget_table {
-  title  = "List of Transactions"
-  row    = 1
-  column = 4
-  width  = 6
-  height = 3
-
-  nrql_query {
-    account_id = Account_ID
-    query = "SELECT average(duration), max(duration), min(duration) FROM Transaction FACET name SINCE 1 day ago"
-  }
-
-  data_format {
-    name = "Max duration"
-    type = "duration"
-  }
-
-  data_format {
-    name = "Max duration"
-    type = "recent-relative"
-  }
-
-  initial_sorting {
-    direction = "desc"
-    name      = "timestamp"
-  }
-}
-```
-* In order to add a `data_format` block for date/time values, the `type` would need to be set to `date`. However, if you would also like to specify a format of the date/time value (with the `format` argument), the type would need to be set to `custom`.
-```hcl
-  data_format {
-    name = "timestamp"
-    type = "date"
-  }
-
-  data_format {
-    name = "timestamp"
-    type = "custom"
-    format = "%Y-%m-%dT%X.%L%Z"
-  }
-```
-* Similarly, in order to use `data_format{}` with numeric values, the `type` would be need to set to `decimal`. The `precision` of the value may also be specified with type `decimal`. However, in order to have "Autoformat" enabled on the numeric value, specify the type as `humanized`.
-```hcl
-  data_format {
-    name = "count"
-    type = "decimal"
-    precision = 4
-  }
-  data_format {
-    name = "count"
-    type = "humanized"
-  }
-```
-
-### Nested `billboard_settings` blocks
-
-Nested `billboard_settings` blocks allow you to configure billboard specific settings for billboard widgets, including link configuration, visual configuration, and grid layout options.
-
-The following arguments are supported:
-
-  * `link` - (Optional) A nested block that configures clickable links for the billboard widget. This block supports:
-    * `new_tab` - (Optional) Boolean value indicating whether the link should open in a new tab. Defaults to `false`.
-    * `title` - (Optional) The title text for the link.
-    * `url` - (Optional) The URL to navigate to when the billboard is clicked.
-    
-  * `visual` - (Optional) A nested block that configures the visual settings of the billboard widget. This block supports:
-    * `alignment` - (Optional) Controls the alignment of the billboard content. Accepted values are `inline` or `stacked`.
-    * `display` - (Optional) Controls how the billboard content is displayed. Accepted values are `auto`, `all`, `none`, `label` or `value`.
-  * `grid_options` - (Optional) A nested block that configures grid layout options for the billboard widget. This block supports:
-    * `columns` - (Optional) Number of columns to use for the grid layout.
-    * `label` - (Optional) Grid configuration for label. 
-    * `value` - (Optional) Grid configuration for value.
-
-### Nested `nrql_query` blocks (for Widgets)
-
-Nested `nrql_query` blocks in **widget** allow you to make one or more NRQL queries within a widget, against one or more specified accounts.
-
-The following arguments are supported:
-
--> **❗<b style="color:green;">\*NEW\*</b>** **Starting v3.65.0 of the New Relic Terraform Provider**, <b style="color:green;">one can provide a list of account IDs as the value of the attribute** `account_id`.</b> **This allows creating a dashboard that queries data from multiple accounts**, and is particularly useful for cross-account dashboards.<br><br>The value should be a JSON-encoded list of account IDs, e.g., `jsonencode([12345, 67890])`. See the example below for details on the usage of `account_id` with multiple account IDs.
-
-  * `account_id` - (Optional) Determines the New Relic Account ID(s) to be used to compute the results of the queries provided, corresponding to the widget the `nrql_query` block is used with. Can be:
-    - A single account ID: `12345`. 
-    - A JSON-encoded array for multiple accounts: `jsonencode([12345, 67890])`.
-    - _If omitted_, defaults to the provider's configured account ID.
-  * `query` - (Required) Valid NRQL query string. See [Writing NRQL Queries](https://docs.newrelic.com/docs/insights/nrql-new-relic-query-language/using-nrql/introduction-nrql) for help.
-
--> **NOTE:** If a widget attempts to query data from an account for which you do not have permissions, Terraform will not throw an error. The operation will succeed, but the widget will display a "data inaccessible" message within the New Relic UI.
-
-The following example demonstrates the usage of widget `nrql_query` with single and multiple `account_id`s. 
- * Also see [_this detailed guide_](/providers/newrelic/newrelic/latest/docs/guides/newrelic_one_dashboard_multi_account_guide) which explains the nuances of the change made to have `account_id` accept both, a single account ID, and a JSON-encoded list of (multiple) account IDs, in greater detail with examples.
-
--> **NOTE:** While `account_id` is an optional attribute and defaults to the account used in the provider configuration if not specified, it is **highly recommended** to **specify the account ID (or) JSON-encoded list of account IDs** in the `nrql_query` block. This ensures that the queries are executed against the correct account(s), facilitates accurate drift management (provides adequate visibility into changes _if any_ occurring to the account IDs associated with the query from external sources such as the UI), and avoids potential issues with data visibility.
-```hcl
-widget_line {
-  title  = "Transaction duration and request rate comparison across accounts"
-  row    = 4
-  column = 7
-  width  = 6
-  height = 3
-
-  # nrql_query with account_id as a JSON encoded list of multiple account IDs
-  nrql_query {
-    account_id = jsonencode([1234456, 4566123])
-    query      = "FROM Transaction SELECT average(duration) FACET appName SINCE 1 hour ago TIMESERIES auto"
-  }
-  
-  # nrql_query with account_id specified as a single value
-  nrql_query {
-    account_id = 1234456
-    query      = "FROM Transaction SELECT count(*) FACET appName TIMESERIES auto"
-  }
-
-  # nrql_query without account_id, defaults to the account associated with the API key
-  # this is not recommended - specifying value(s) against account_id in either of the formats shown above is ideal
-  nrql_query {
-    query = "FROM Transaction SELECT rate(count(*), 1 minute) SINCE 1 hour ago TIMESERIES 1 minute"
-  }
-}
-```
-
--> **NOTE:** This is not to be confused with `nrql_query` used with variables blocks - for more details on the differences between the two, please see the [Important: `nrql_query` Blocks: Schema Differences](#important-nrql_query-blocks-schema-differences) section.
-
-### Nested `variable` blocks
-
-The following arguments are supported:
-
-  * `default_values` - (Optional) A list of default values for this variable. To select **all** default values, the appropriate value to be used with this argument would be `["*"]`.
-  * `is_multi_selection` - (Optional) Indicates whether this variable supports multiple selection or not. Only applies to variables of type `nrql` or `enum`.
-  * `item` - (Optional) List of possible values for variables of type `enum`. See [Nested item blocks](#nested-item-blocks) below for details.
-  * `name` - (Required) The variable identifier.
-  * `nrql_query` - (Optional) Configuration for variables of type `nrql`. See [Nested nrql\_query blocks for Variables](#nested-nrql_query-blocks-for-variables) for details.
-  * `replacement_strategy` - (Optional) Indicates the strategy to apply when replacing a variable in a NRQL query. One of `default`, `identifier`, `number` or `string`.
-  * `title` - (Optional) Human-friendly display string for this variable.
-  * `type` - (Required) Specifies the data type of the variable and where its possible values may come from. One of `enum`, `nrql` or `string`
-  * `options` - (Optional) Specifies additional options to be added to dashboard variables. Supports the following nested attribute(s) -
-    * `ignore_time_range` - (Optional) An argument with a boolean value that is supported only by variables of `type` _nrql_ - when true, the time range specified in the query will override the time picker on dashboards and other pages.
-    * `excluded` - (Optional) An argument with a boolean value. With this turned on, the query condition defined with the variable will not be included in the query. Defaults to `false`.
-    * `show_apply_action` - (Optional) When multi-selection is enabled (`is_multi_selection = true`), displays an "Apply" button that allows users to confirm and apply their selected values to the dashboard.
-
-### Nested `nrql_query` blocks (for Variables)
-
-Nested `nrql_query` blocks in **variable** allow you to make NRQL queries to populate dashboard variables with dynamic values from one or more accounts.
-
-The following arguments are supported:
-
-  * `account_ids` - (Optional) List of account IDs to run the variable's NRQL query against, such as `[12345, 67890]`. If omitted, defaults to the account ID the provider is configured with.
-  * `query` - (Required) Valid NRQL query string. See [Writing NRQL Queries](https://docs.newrelic.com/docs/insights/nrql-new-relic-query-language/using-nrql/introduction-nrql) for help.
-
--> **NOTE:** While `account_ids` is optional and will default to the provider's configured account ID when left out, it is recommended to specify it explicitly wherever you can. This makes it clear which account the variable queries, helps Terraform detect genuine drift if the value is changed outside of Terraform (for example, via the UI), and avoids any ambiguity when the same configuration is applied across multiple accounts or environments. If you are importing an existing dashboard, check the account IDs the variable is querying against and specify them explicitly in your configuration after the import. This is particularly worth doing if they differ from the account your provider is configured with, as you may see unexpected drift on the first plan otherwise.
-
-Example usage:
-```hcl
-# Variable querying multiple accounts explicitly
-variable {
-    default_values     = ["value"]
-    is_multi_selection = true
-    item {
-      title = "item"
-      value = "ITEM"
-    }
-    name = "variable"
-    nrql_query {
-      account_ids = [12345, 67890]
-      query       = "FROM Transaction SELECT average(duration) FACET appName"
-    }
-    replacement_strategy = "default"
-    title                = "title"
+    name                 = "appName"
+    title                = "Application"
     type                 = "nrql"
-}
+    replacement_strategy = "identifier"
+    is_multi_selection   = false
 
-# Variable querying a single account explicitly
-variable {
-    default_values     = ["value"]
-    is_multi_selection = true
-    item {
-      title = "item"
-      value = "ITEM"
-    }
-    name = "variable"
     nrql_query {
-      account_ids = [12345]
-      query       = "FROM Transaction SELECT average(duration) FACET appName"
+      account_ids = [YOUR_ACCOUNT_ID]
+      query       = "FROM Transaction SELECT uniques(appName) SINCE 1 day ago"
     }
-    replacement_strategy = "default"
-    title                = "title"
-    type                 = "nrql"
-}
-
-# Variable with account_ids omitted - defaults to the provider's configured account ID
-variable {
-    default_values     = ["value"]
-    is_multi_selection = true
-    item {
-      title = "item"
-      value = "ITEM"
-    }
-    name = "variable"
-    nrql_query {
-      query = "FROM Transaction SELECT average(duration) FACET appName"
-    }
-    replacement_strategy = "default"
-    title                = "title"
-    type                 = "nrql"
+  }
 }
 ```
 
--> **NOTE:** This is not to be confused with `nrql_query` used with widgets blocks - for more details on the differences between the two, please see the [Important: `nrql_query` Blocks: Schema Differences](#important-nrql_query-blocks-schema-differences) section.
+---
 
-### Nested `item` blocks
+## Resource Arguments
 
-The following arguments are supported:
+The following arguments are supported by the `newrelic_one_dashboard` resource.
 
-  * `title` - (Optional) A human-friendly display string for this value.
-  * `value` - (Required) A possible variable value
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `name` | Yes | string | The title of the dashboard, displayed at the top of the page in New Relic. |
+| `page` | Yes | block | One or more page blocks that define the dashboard tabs. See [`page`](#dashboard-pages-schema). |
+| `account_id` | No | int | The account in which to create the dashboard. Defaults to the provider-level account. |
+| `description` | No | string | A short description of the dashboard, shown in the dashboard list view. |
+| `permissions` | No | string | Controls who can view and edit the dashboard. Valid values: `private`, `public_read_only`, `public_read_write`. Defaults to `public_read_only`. |
+| `variable` | No | block | One or more dashboard-level template variables. See [`variable`](#dashboard-variables-schema). |
 
-### Nested `Null Values` blocks
+---
 
-The following arguments are supported:
+## Attributes Exported
 
-* `null_value` -  Choose an option in displaying null values. Accepted values are `default`, `remove`, `preserve`, or `zero`.
-* `series_overrides` - (Optional) A Nested block which will take two string attributes `null_value` and `series_name`. This nested block is used to customize null values of individual.
+The following attributes are computed and exported after the resource is created.
 
-### Nested `Units` blocks
+| Attribute | Type | Description |
+|-----------|------|-------------|
+| `guid` | string | The unique entity GUID of the dashboard, used for imports and cross-resource references. |
+| `permalink` | string | The full URL to open this dashboard in New Relic. |
 
-The following arguments are supported:
+---
 
-* `unit` - (Optional) Choose a unit to customize the unit on your Y axis and in each of your series.
-* `series_overrides` - (Optional) A Nested block which will take two string attributes `unit` and `series_name`. This nested block is used to customize null values of individual.
+## Dashboard Pages: Schema
 
-### Nested `Colors` blocks
+Each `page` block defines one tab of the dashboard. Dashboards must have at least one page, and each page can contain any number of widget blocks.
 
-The following arguments are supported:
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `name` | Yes | string | The page title, shown as the tab label at the top of the dashboard. |
+| `description` | No | string | A short description of the page, visible in the page settings panel. |
 
-* `color` - (Optional) Choose a color to customize the color of your charts per series in area, bar, line, pie, and stacked bar charts. Accepted values are RGB, HEX, or HSL code.
-* `series_overrides` - (Optional) A Nested block which will take two string attributes `color` and `series_name`. This nested block is used to customize colors of individual.
+Each page may contain any number of widget blocks. See [Widget Types](#dashboard-pages-widgets-and-supported-types).
 
-### Nested `tooltip` blocks
+## Understanding the Dashboard Structure
 
-The following arguments are supported:
+A `newrelic_one_dashboard` resource has a fixed three-level hierarchy. `page` and `variable` blocks are siblings at the top level of the resource — variables are **not** nested inside pages.
 
-* `mode` - (Required) The tooltip display mode. Valid values are:
-  * `all` - Show tooltip for all data points.
-  * `single` - Show tooltip for a single data point.
-  * `hidden` - Hide tooltips completely.
-
-### Nested `chart_styles` blocks
-
-The `chart_styles` block allows customization of chart appearance including line interpolation and gradient effects. Widget support varies by type:
-
-**Supported widgets:**
-* `widget_line` - Supports `line_interpolation` only
-* `widget_area` - Supports both `line_interpolation` and `gradient`
-* `widget_billboard` - Supports `line_interpolation` only
-* `widget_pie` - Supports `gradient` only
-* `widget_histogram` - Supports `gradient` only
-* `widget_stacked_bar` - Supports `gradient` only
-
-The following arguments are supported:
-
-* `line_interpolation` - (Optional) Controls how data points are connected in line/area charts. Valid values are: `linear`, `smooth`, `stepBefore`, `stepAfter`
-* `gradient` - (Optional) A nested block that enables gradient effects on charts. Contains a single required attribute:
-  * `enabled` - (Required) Boolean value to enable or disable gradient effect.
-
-**Examples:**
-
-Line widget with smooth interpolation:
 ```hcl
-widget_line {
-  title = "CPU Usage"
+resource "newrelic_one_dashboard" "example" {
+  # Level 1 — Dashboard
+  name        = "My Dashboard"
+  permissions = "public_read_only"
+
+  variable {
+    # Variables sit at Level 1, alongside page blocks.
+    # They are referenced in widget NRQL queries as {{variableName}}.
+    name  = "appName"
+    type  = "nrql"
+    title = "Application"
+    # ...
+  }
+
+  variable {
+    # Additional variables follow the same pattern.
+    name  = "env"
+    type  = "enum"
+    title = "Environment"
+    # ...
+  }
+
+  page {
+    # Level 2 — Page (one tab of the dashboard)
+    name = "Overview"
+
+    widget_line {
+      # Level 3 — Widget (positioned by row, column, width, height)
+      title  = "Transaction Duration"
+      row    = 1
+      column = 1
+      width  = 12
+      height = 4
+      # ...
+    }
+
+    widget_billboard {
+      title  = "Error Rate"
+      row    = 5  # starts after the line widget above (row 1, height 4)
+      column = 1
+      width  = 4
+      height = 3
+      # ...
+    }
+
+    # ... more widgets
+  }
+
+  page {
+    # Additional pages add more tabs.
+    name = "Infrastructure"
+    # ...
+  }
+}
+```
+
+**Key rules:**
+
+- **Level 1 — Dashboard:** The resource itself. Set `name`, `permissions`, `account_id`, `description`, and all `variable` blocks here. Variables are scoped to the entire dashboard and available on all pages.
+- **Level 2 — Page:** Each `page` block creates one tab. A dashboard must have at least one `page`. Pages render in the order they appear in your configuration.
+- **Level 3 — Widget:** Widget blocks (`widget_line`, `widget_billboard`, etc.) live inside a `page` block. Each widget is positioned using `row`, `column`, `width`, and `height`. **Widgets must be listed in ascending row-then-column order** within each page — out-of-order blocks cause Terraform to detect spurious drift on every subsequent `plan` run.
+
+---
+
+## Dashboard Pages: Widgets and Supported Types
+
+Each widget block is placed on a page by its `row`, `column`, `width`, and `height` coordinates. All 15 widget types share a base set of attributes; some types add their own type-specific attributes on top.
+
+| | | | |
+|---|---|---|---|
+| [`widget_area`](#widget_area-argument-reference) | [`widget_bar`](#widget_bar-argument-reference) | [`widget_billboard`](#widget_billboard-argument-reference) | [`widget_bullet`](#widget_bullet-argument-reference) |
+| [`widget_funnel`](#widget_funnel-argument-reference) | [`widget_heatmap`](#widget_heatmap-argument-reference) | [`widget_histogram`](#widget_histogram-argument-reference) | [`widget_json`](#widget_json-argument-reference) |
+| [`widget_line`](#widget_line-argument-reference) | [`widget_log_table`](#widget_log_table-argument-reference) | [`widget_markdown`](#widget_markdown-argument-reference) | [`widget_pie`](#widget_pie-argument-reference) |
+| [`widget_stacked_bar`](#widget_stacked_bar-argument-reference) | [`widget_table`](#widget_table-argument-reference) | [`widget_treemap`](#widget_treemap-argument-reference) | |
+
+---
+
+## Dashboard Pages: Widget Attribute Glossary
+
+This section documents every widget attribute in one place. For the full per-widget argument lists with examples, see [Per-Widget Argument Reference](#dashboard-pages-per-widget-argument-reference).
+
+### Common Widget Attributes
+
+The following attributes are available on every widget type (except [`widget_markdown`](#widget_markdown-argument-reference), which omits `nrql_query` and uses `text` instead).
+
+| Attribute | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `title` | string | Yes | — | The widget title displayed in the header bar. |
+| `row` | int | Yes | — | The starting row position of the widget (1-indexed). Widgets must be ordered by row then column to avoid drift on subsequent plans. |
+| `column` | int | Yes | — | The starting column position of the widget (1–12). |
+| `width` | int | No | `4` | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | `3` | The height of the widget in dashboard rows. Minimum value is `1`. |
+| `nrql_query` | block | Yes* | — | One or more NRQL query blocks that power this widget. Not used by [`widget_markdown`](#widget_markdown-argument-reference). See [`nrql_query`](#nrql_query). |
+| `description` | string | No | — | A short description shown on the widget card. No default. |
+| `link` | string | No | — | A URL that the widget title links to when clicked. No default. |
+| `ignore_time_range` | bool | No | — | When `true`, this widget ignores the dashboard time picker and uses its own query time range. |
+| `facet_show_other_series` | bool | No | — | When `true`, shows an aggregated "Other" series in faceted results for values not in the top N. |
+| `legend_enabled` | bool | No | `true` | Controls whether the chart legend is shown below the widget. |
+| `y_axis_left_min` | float | No | — | The minimum value displayed on the left Y-axis. No default. |
+| `y_axis_left_max` | float | No | — | The maximum value displayed on the left Y-axis. No default. |
+| `refresh_rate` | string | No | — | The auto-refresh interval for the widget (e.g. `"30"` seconds). No default. |
+| `null_values` | block | No | — | Controls how null data points are rendered in the chart. See [`null_values`](#null_values). |
+| `units` | block | No | — | Attaches unit labels to chart series. See [`units`](#units). |
+| `colors` | block | No | — | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `chart_styles` | block | No | — | Controls line width, gradient fill, and point markers. See [`chart_styles`](#chart_styles). |
+| `data_format` | block | No | — | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | — | Sets the default sort column and direction for table widgets. See [`initial_sorting`](#initial_sorting). |
+| `id` | string | Computed | — | The widget's internal ID, assigned by New Relic after creation. |
+
+### Attributes Supported by Select Widgets
+
+The following attributes are only available on specific widget types as indicated.
+
+| Attribute | Type | Description | Supported Widgets |
+|-----------|------|-------------|-------------------|
+| `y_axis_left_scale` | string | Sets the Y-axis scale type. Valid values: `linear`, `logarithmic`. | [`widget_line`](#widget_line-argument-reference) |
+| `y_axis_left_zero` | bool | When `true`, fits the Y-axis to the data range instead of forcing it to start at zero. | [`widget_line`](#widget_line-argument-reference) |
+| `y_axis_right` | block | Configures a secondary right-side Y-axis. See [`y_axis_right`](#y_axis_right). | [`widget_line`](#widget_line-argument-reference) |
+| `is_label_visible` | bool | When `true`, shows threshold labels directly on the chart. | [`widget_line`](#widget_line-argument-reference) |
+| `threshold` | block | Adds visual threshold bands or column coloring. See [`threshold (line)`](#threshold-line) or [`threshold (table)`](#threshold-table). | [`widget_line`](#widget_line-argument-reference), [`widget_table`](#widget_table-argument-reference) |
+| `tooltip` | block | Controls how data point tooltips appear on hover. See [`tooltip`](#tooltip). | [`widget_area`](#widget_area-argument-reference), [`widget_line`](#widget_line-argument-reference), [`widget_stacked_bar`](#widget_stacked_bar-argument-reference) |
+| `chart_types` | block | Overrides the chart type for individual series in a combo chart. See [`chart_types`](#chart_types). | [`widget_area`](#widget_area-argument-reference), [`widget_line`](#widget_line-argument-reference), [`widget_stacked_bar`](#widget_stacked_bar-argument-reference) |
+| `unstable_chart_types` | block | Deprecated. Use `chart_types` instead. | [`widget_area`](#widget_area-argument-reference), [`widget_line`](#widget_line-argument-reference), [`widget_stacked_bar`](#widget_stacked_bar-argument-reference) |
+| `chart_styles.line_widths` | block | Sets global and per-series line width. See [`chart_styles`](#chart_styles). | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference) |
+| `chart_styles.point_types` | block | Sets global and per-series point markers. See [`chart_styles`](#chart_styles). | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference) |
+| `chart_styles.line_interpolation` | string | Sets the line curve style. Valid values: `linear`, `smooth`, `stepBefore`, `stepAfter`. | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference), [`widget_billboard`](#widget_billboard-argument-reference), [`widget_pie`](#widget_pie-argument-reference), [`widget_histogram`](#widget_histogram-argument-reference) |
+| `chart_styles.gradient` | block | Enables gradient fill beneath the chart line. | All except [`widget_stacked_bar`](#widget_stacked_bar-argument-reference) (which supports `gradient` but not `line_interpolation`) |
+| `linked_entity_guids` | list(string) | A list of related dashboard entity GUIDs for cross-dashboard filtering. | [`widget_bar`](#widget_bar-argument-reference), [`widget_heatmap`](#widget_heatmap-argument-reference), [`widget_pie`](#widget_pie-argument-reference), [`widget_table`](#widget_table-argument-reference) |
+| `filter_current_dashboard` | bool | When `true`, clicking a facet value filters all widgets on the current page. | [`widget_bar`](#widget_bar-argument-reference), [`widget_heatmap`](#widget_heatmap-argument-reference), [`widget_pie`](#widget_pie-argument-reference), [`widget_table`](#widget_table-argument-reference) |
+| `hidden_columns` | block | Specifies columns to hide in a table widget. See [`hidden_columns`](#hidden_columns). | [`widget_table`](#widget_table-argument-reference) |
+| `billboard_settings` | block | Controls the display layout of a billboard widget. See [`billboard_settings`](#billboard_settings). | [`widget_billboard`](#widget_billboard-argument-reference) |
+| `critical` | string | The threshold value above which the billboard background turns red. | [`widget_billboard`](#widget_billboard-argument-reference) |
+| `warning` | string | The threshold value above which the billboard background turns yellow. | [`widget_billboard`](#widget_billboard-argument-reference) |
+| `limit` | float | The target or goal value shown as the bullet chart's reference line. | [`widget_bullet`](#widget_bullet-argument-reference) |
+| `text` | string | Markdown-formatted content for the widget. Replaces `nrql_query` for this widget type. | [`widget_markdown`](#widget_markdown-argument-reference) |
+| `colors.group_color_mode` | string | Sets the color grouping mode. Valid values: `categorical`, `sequential`. | [`widget_treemap`](#widget_treemap-argument-reference) |
+| `formulas` | block | Defines arithmetic expressions that combine two or more data series from the widget's NRQL queries. See [`formulas`](#formulas). | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference), [`widget_bar`](#widget_bar-argument-reference), [`widget_stacked_bar`](#widget_stacked_bar-argument-reference), [`widget_billboard`](#widget_billboard-argument-reference), [`widget_pie`](#widget_pie-argument-reference) |
+
+---
+
+## Dashboard Pages: Per-Widget Argument Reference
+
+Each widget type is documented below in a collapsible section. Click a widget name to expand its full argument reference and an HCL example.
+
+<details>
+<summary><i>widget_area</i></summary>
+
+### widget\_area: Argument Reference
+
+The [`widget_area`](#widget_area-argument-reference) block renders a stacked area chart, useful for showing volume and proportional trends over time. For more information on New Relic dashboards, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `tooltip` | block | No | Controls how data point tooltips appear on hover. Valid modes: `all`, `single`, `hidden`. See [`tooltip`](#tooltip). |
+| `chart_types` | block | No | Overrides the chart type for individual series in a combo chart. See [`chart_types`](#chart_types). |
+| `chart_styles` | block | No | Controls gradient fill, line interpolation, and point markers. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+| `formulas` | block | No | Defines arithmetic expressions combining query series. See [`formulas`](#formulas). |
+
+```hcl
+widget_area {
+  title  = "CPU and Memory Over Time"
   row    = 1
   column = 1
+  width  = 8
+  height = 4
 
   nrql_query {
-    query = "FROM SystemSample SELECT average(cpuPercent) TIMESERIES"
+    account_id = var.account_id
+    query      = "FROM SystemSample SELECT average(cpuPercent), average(memoryUsedPercent) TIMESERIES SINCE 1 hour ago"
   }
+
+  tooltip {
+    mode = "all"
+  }
+
+  chart_styles {
+    gradient {
+      enabled = true
+    }
+    point_types {
+      point_type = "circle"
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_bar</i></summary>
+
+### widget\_bar: Argument Reference
+
+The [`widget_bar`](#widget_bar-argument-reference) block renders a horizontal or vertical bar chart, ideal for comparing values across facets or categories. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `linked_entity_guids` | list(string) | No | A list of related dashboard entity GUIDs for cross-dashboard filtering. |
+| `filter_current_dashboard` | bool | No | When `true`, clicking a bar filters all widgets on the current page. |
+| `chart_styles` | block | No | Controls gradient styling. Supports `gradient` only. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+| `formulas` | block | No | Defines arithmetic expressions combining query series. See [`formulas`](#formulas). |
+
+```hcl
+widget_bar {
+  title  = "Requests by App"
+  row    = 1
+  column = 1
+  width  = 6
+  height = 3
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT count(*) FACET appName SINCE 1 day ago"
+  }
+
+  filter_current_dashboard = true
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_billboard</i></summary>
+
+### widget\_billboard: Argument Reference
+
+The [`widget_billboard`](#widget_billboard-argument-reference) block renders a large single-value display, optionally with warning and critical thresholds that change the widget's background color. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `critical` | string | No | The value at which the billboard background turns red. |
+| `warning` | string | No | The value at which the billboard background turns yellow. |
+| `billboard_settings` | block | No | Controls the display layout and link configuration of the billboard. See [`billboard_settings`](#billboard_settings). |
+| `chart_styles` | block | No | Controls gradient and line interpolation styling. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+| `formulas` | block | No | Defines arithmetic expressions combining query series. See [`formulas`](#formulas). |
+
+```hcl
+widget_billboard {
+  title  = "Error Rate"
+  row    = 1
+  column = 1
+  width  = 3
+  height = 3
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT percentage(count(*), WHERE error IS true) AS 'Error %' SINCE 30 minutes ago"
+  }
+
+  critical = "5"
+  warning  = "2"
+
+  billboard_settings {
+    visual {
+      alignment = "STACKED"
+      display   = "ALL"
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_bullet</i></summary>
+
+### widget\_bullet: Argument Reference
+
+The [`widget_bullet`](#widget_bullet-argument-reference) block renders a bullet chart for measuring a single value against a predefined goal. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `limit` | float | Yes | The target or goal value shown as the bullet chart's reference line. |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `chart_styles` | block | No | Controls gradient styling. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+
+```hcl
+widget_bullet {
+  title  = "Uptime vs Target"
+  row    = 2
+  column = 1
+  width  = 4
+  height = 3
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM SyntheticCheck SELECT percentage(count(*), WHERE result = 'SUCCESS') AS 'Uptime %' SINCE 7 days ago"
+  }
+
+  limit = 99.9
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_funnel</i></summary>
+
+### widget\_funnel: Argument Reference
+
+The [`widget_funnel`](#widget_funnel-argument-reference) block renders a funnel visualization for tracking conversion rates across a sequence of steps. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `chart_styles` | block | No | Controls gradient styling. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+
+```hcl
+widget_funnel {
+  title  = "Checkout Conversion"
+  row    = 3
+  column = 1
+  width  = 6
+  height = 4
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM PageView SELECT funnel(session, WHERE pageUrl LIKE '%cart%' AS 'Cart', WHERE pageUrl LIKE '%checkout%' AS 'Checkout', WHERE pageUrl LIKE '%confirmation%' AS 'Purchase') SINCE 1 day ago"
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_heatmap</i></summary>
+
+### widget\_heatmap: Argument Reference
+
+The [`widget_heatmap`](#widget_heatmap-argument-reference) block renders a heatmap showing the distribution of values across facets and time buckets. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `linked_entity_guids` | list(string) | No | A list of related dashboard entity GUIDs for cross-dashboard filtering. |
+| `filter_current_dashboard` | bool | No | When `true`, clicking a cell filters all widgets on the current page. |
+| `chart_styles` | block | No | Controls gradient styling. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+
+```hcl
+widget_heatmap {
+  title  = "Response Time Distribution"
+  row    = 2
+  column = 1
+  width  = 8
+  height = 4
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT histogram(duration, 10, 20) FACET appName SINCE 1 hour ago"
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_histogram</i></summary>
+
+### widget\_histogram: Argument Reference
+
+The [`widget_histogram`](#widget_histogram-argument-reference) block renders a histogram showing the frequency distribution of a measured value across defined buckets. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `chart_styles` | block | No | Controls gradient and line interpolation styling. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+
+```hcl
+widget_histogram {
+  title  = "Duration Distribution"
+  row    = 2
+  column = 9
+  width  = 4
+  height = 4
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT histogram(duration, 50, 10) SINCE 1 hour ago"
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_json</i></summary>
+
+### widget\_json: Argument Reference
+
+The [`widget_json`](#widget_json-argument-reference) block renders the raw JSON output of a NRQL query, useful for inspecting the full structure of event data. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `chart_styles` | block | No | Controls gradient styling. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+
+```hcl
+widget_json {
+  title  = "Raw Event Data"
+  row    = 5
+  column = 1
+  width  = 12
+  height = 4
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT * LIMIT 10 SINCE 5 minutes ago"
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_line</i></summary>
+
+### widget\_line: Argument Reference
+
+The [`widget_line`](#widget_line-argument-reference) block renders a time-series line chart. It is the most feature-rich widget type, with full support for dual Y-axes, thresholds, tooltip control, combo chart overrides, and line and point styling. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `y_axis_left_zero` | bool | No | When `true`, forces the left Y-axis to start at zero. |
+| `y_axis_left_scale` | string | No | Sets the left Y-axis scale type. Valid values: `linear`, `logarithmic`. |
+| `y_axis_right` | block | No | Configures a secondary right-side Y-axis. See [`y_axis_right`](#y_axis_right). |
+| `is_label_visible` | bool | No | When `true`, shows threshold labels directly on the chart. |
+| `threshold` | block | No | Adds visual threshold bands to the chart. See [`threshold (line)`](#threshold-line). |
+| `tooltip` | block | No | Controls how data point tooltips appear on hover. See [`tooltip`](#tooltip). |
+| `chart_types` | block | No | Overrides the chart type for individual series in a combo chart. See [`chart_types`](#chart_types). |
+| `chart_styles` | block | No | Controls gradient fill, line interpolation, line widths, and point markers. See [`chart_styles`](#chart_styles). |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+| `formulas` | block | No | Defines arithmetic expressions combining query series. See [`formulas`](#formulas). |
+
+```hcl
+widget_line {
+  title  = "Service Latency"
+  row    = 1
+  column = 1
+  width  = 12
+  height = 4
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT average(duration), percentile(duration, 95) TIMESERIES SINCE 1 hour ago"
+  }
+
+  y_axis_left_scale = "logarithmic"
+  legend_enabled    = true
 
   chart_styles {
     line_interpolation = "smooth"
+    gradient {
+      enabled = true
+    }
+    line_widths {
+      line_width = 2
+    }
+    point_types {
+      point_type = "circle"
+    }
+  }
+
+  tooltip {
+    mode = "all"
+  }
+
+  threshold {
+    name     = "SLA Breach"
+    from     = "0.5"
+    to       = "1.0"
+    severity = "WARNING"
   }
 }
 ```
 
-Area widget with both line interpolation and gradient:
+</details>
+
+<details>
+<summary><i>widget_log_table</i></summary>
+
+### widget\_log\_table: Argument Reference
+
+The [`widget_log_table`](#widget_log_table-argument-reference) block renders a streaming log table for displaying log data in a structured, scrollable format. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `chart_styles` | block | No | Controls gradient styling. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+
 ```hcl
-widget_area {
-  title = "Memory Usage"
-  row    = 1
+widget_log_table {
+  title  = "Recent Errors"
+  row    = 6
   column = 1
+  width  = 12
+  height = 5
 
   nrql_query {
-    query = "FROM SystemSample SELECT average(memoryUsedBytes) TIMESERIES"
+    account_id = var.account_id
+    query      = "FROM Log SELECT * WHERE level = 'ERROR' SINCE 30 minutes ago LIMIT 100"
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_markdown</i></summary>
+
+### widget\_markdown: Argument Reference
+
+The [`widget_markdown`](#widget_markdown-argument-reference) block renders static Markdown-formatted text. It does not use NRQL queries and is typically used for dashboard descriptions, instructions, or section headers.
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `text` | string | Yes | The Markdown-formatted content to display. Replaces `nrql_query` for this widget type. |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+
+```hcl
+widget_markdown {
+  title  = "About This Dashboard"
+  row    = 1
+  column = 1
+  width  = 4
+  height = 3
+
+  text = <<-EOT
+    ## Overview
+    This dashboard tracks **application performance** for the `{{appName}}` service.
+
+    - P95 latency target: **500ms**
+    - Error rate target: **< 1%**
+    - Uptime SLA: **99.9%**
+  EOT
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_pie</i></summary>
+
+### widget\_pie: Argument Reference
+
+The [`widget_pie`](#widget_pie-argument-reference) block renders a pie or donut chart for showing proportional breakdowns across facet values. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `linked_entity_guids` | list(string) | No | A list of related dashboard entity GUIDs for cross-dashboard filtering. |
+| `filter_current_dashboard` | bool | No | When `true`, clicking a pie slice filters all widgets on the current page. |
+| `chart_styles` | block | No | Controls gradient and line interpolation styling. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+| `formulas` | block | No | Defines arithmetic expressions combining query series. See [`formulas`](#formulas). |
+
+```hcl
+widget_pie {
+  title  = "Traffic by Region"
+  row    = 2
+  column = 9
+  width  = 4
+  height = 4
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT count(*) FACET regionCode SINCE 1 day ago"
+  }
+
+  filter_current_dashboard = true
+}
+```
+
+</details>
+
+<details>
+<summary><i>widget_stacked_bar</i></summary>
+
+### widget\_stacked\_bar: Argument Reference
+
+The [`widget_stacked_bar`](#widget_stacked_bar-argument-reference) block renders a stacked bar chart for showing totals and their composition over time. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `tooltip` | block | No | Controls how data point tooltips appear on hover. See [`tooltip`](#tooltip). |
+| `chart_types` | block | No | Overrides the chart type for individual series in a combo chart. See [`chart_types`](#chart_types). |
+| `chart_styles` | block | No | Controls gradient styling only. `line_interpolation`, `line_widths`, and `point_types` are not supported on this widget type. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+| `formulas` | block | No | Defines arithmetic expressions combining query series. See [`formulas`](#formulas). |
+
+```hcl
+widget_stacked_bar {
+  title  = "Requests by Status Code"
+  row    = 3
+  column = 7
+  width  = 6
+  height = 4
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT count(*) FACET httpResponseCode TIMESERIES SINCE 1 hour ago"
   }
 
   chart_styles {
-    line_interpolation = "linear"
     gradient {
       enabled = true
     }
   }
+
+  tooltip {
+    mode = "all"
+  }
 }
 ```
 
-### Important: `nrql_query` Blocks: Schema Differences
+</details>
 
-⚠️ **Critical Difference:** Widget and variable NRQL blocks use different attribute names and formats for account specifications:
+<details>
+<summary><i>widget_table</i></summary>
 
-| Block Type | Attribute Name | Format | Example |
-|------------|----------------|--------|---------|
-| **Widget** `nrql_query` | `account_id` | Optional. String/Number or JSON-encoded array | `12345` or `jsonencode([12345, 67890])` |
-| **Variable** `nrql_query` | `account_ids` | Optional. List of integers, defaults to provider account ID | `[12345, 67890]` |
+### widget\_table: Argument Reference
 
-**Historical Context:** This difference exists because:
-- **Variables** were designed with multi-account support from the beginning (v3.9.0+).
-- **Widgets** originally supported only single accounts, with multi-account support added later (v3.65.0+) using JSON encoding for backward compatibility.
+The [`widget_table`](#widget_table-argument-reference) block renders a sortable data table, with optional threshold coloring per column and the ability to hide specific columns. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
 
-## Additional Examples
-
-### Use the New Relic CLI to convert an existing dashboard
-
-You can use the New Relic CLI to convert an existing dashboard into HCL code for use in Terraform.
-
-1. [Download and install the New Relic CLI](https://github.com/newrelic/newrelic-cli#installation--upgrades)
-2. [Export the dashboard you want to add to Terraform from the UI](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/dashboards-charts-import-export-data/#dashboards). Copy the JSON from the UI and paste it into a `.json` file.
-3. Convert the `.json` file to HCL using the CLI: `cat dashboard.json | newrelic utils terraform dashboard --label my_dashboard_resource`
-
-If you encounter any issues converting your dashboard, [please create a ticket on the New Relic CLI Github repository](https://github.com/newrelic/newrelic-cli/issues/new/choose).
-
-### Create a two page dashboard
-
-The example below shows how you can display data for an application from a primary account and an application from a subaccount. In order to create cross-account widgets, you must use an API key from a user with admin permissions in the primary account. Please see the [`widget` attribute documentation](#cross-account-widget-help) for more details.
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `linked_entity_guids` | list(string) | No | A list of related dashboard entity GUIDs for cross-dashboard filtering. |
+| `filter_current_dashboard` | bool | No | When `true`, clicking a table row filters all widgets on the current page. |
+| `hidden_columns` | block | No | Specifies columns to hide in the table. Each block requires a `column_name`. See [`hidden_columns`](#hidden_columns). |
+| `threshold` | block | No | Applies color coding to a specific column based on value ranges. See [`threshold (table)`](#threshold-table). |
+| `chart_styles` | block | No | Controls gradient styling. See [`chart_styles`](#chart_styles). |
+| `colors` | block | No | Overrides the default colors for chart series. See [`colors`](#colors). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
 
 ```hcl
-resource "newrelic_one_dashboard" "multi_page_dashboard" {
-  name = "My Multi-page dashboard"
+widget_table {
+  title  = "Slowest Transactions"
+  row    = 4
+  column = 1
+  width  = 12
+  height = 4
 
-  # Only I can see this dashboard
-  permissions = "private"
-
-  page {
-    name = "My Multi-page dashboard"
-
-    widget_bar {
-      title = "foo"
-      row    = 1
-      column = 1
-
-      nrql_query {
-        query      = "FROM Transaction SELECT count(*) FACET name"
-      }
-
-      # Must be another dashboard GUID
-      linked_entity_guids = ["abc123"]
-    }
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT count(*), average(duration) AS 'Avg Duration', max(duration) AS 'Max Duration' FACET name SINCE 1 day ago LIMIT 20"
   }
 
-  page {
-    name = "Multi-query Page"
+  hidden_columns {
+    column_name = "timestamp"
+  }
 
-    widget_line {
-      title = "Comparing throughput cross-account"
-      row    = 1
-      column = 1
-      width  = 12
-      nrql_query {
-        account_id = First_Account_ID
-        query      = "FROM Metric SELECT rate(count(apm.service.transaction.duration), 1 minute) as 'First Account Throughput' TIMESERIES"
-      }
-      nrql_query {
-        account_id = Second_Account_ID
-        query      = "FROM Metric SELECT rate(count(apm.service.transaction.duration), 1 minute) as 'Second Account Throughput' TIMESERIES"
-      }
-      y_axis_left_zero = false
-    }
+  threshold {
+    column_name = "Avg Duration"
+    from        = "0.5"
+    to          = "1.0"
+    severity    = "WARNING"
+  }
+
+  threshold {
+    column_name = "Avg Duration"
+    from        = "1.0"
+    severity    = "CRITICAL"
+  }
+
+  initial_sorting {
+    name      = "Avg Duration"
+    direction = "descending"
   }
 }
 ```
+
+</details>
+
+<details>
+<summary><i>widget_treemap</i></summary>
+
+### widget\_treemap: Argument Reference
+
+The [`widget_treemap`](#widget_treemap-argument-reference) block renders a treemap for visualizing hierarchical data as nested rectangles sized by value. `widget_treemap` does not support `chart_styles`. Its `colors` block includes the `group_color_mode` attribute, which is not available on other widget types. For more information, see the [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/).
+
+| Attribute | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | The widget title displayed in the header bar. |
+| `row` | int | Yes | The starting row position of the widget (1-indexed). |
+| `column` | int | Yes | The starting column position of the widget (1–12). |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
+| `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
+| `description` | string | No | A short description shown on the widget card. |
+| `link` | string | No | A URL that the widget title links to when clicked. |
+| `ignore_time_range` | bool | No | When `true`, this widget ignores the dashboard time picker. |
+| `facet_show_other_series` | bool | No | When `true`, shows an aggregated "Other" series in faceted results. |
+| `legend_enabled` | bool | No | Controls whether the chart legend is shown. Defaults to `true`. |
+| `y_axis_left_min` | float | No | The minimum value displayed on the left Y-axis. |
+| `y_axis_left_max` | float | No | The maximum value displayed on the left Y-axis. |
+| `refresh_rate` | string | No | The auto-refresh interval for the widget. |
+| `colors` | block | No | Controls color overrides including `group_color_mode`. See [`colors (treemap)`](#colors-treemap). |
+| `null_values` | block | No | Controls how null data points are rendered. See [`null_values`](#null_values). |
+| `units` | block | No | Attaches unit labels to chart series. See [`units`](#units). |
+| `data_format` | block | No | Applies formatting rules to table columns or chart series. See [`data_format`](#data_format). |
+| `initial_sorting` | block | No | Sets the default sort column and direction. See [`initial_sorting`](#initial_sorting). |
+
+```hcl
+widget_treemap {
+  title  = "Storage by Host"
+  row    = 5
+  column = 1
+  width  = 8
+  height = 5
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM StorageSample SELECT average(diskUsedPercent) FACET hostname SINCE 1 hour ago"
+  }
+
+  colors {
+    group_color_mode = "sequential"
+    color_palette    = "sequentialBlue"
+  }
+}
+```
+
+</details>
+
+---
+
+## Dashboard Pages: Nested Block Reference
+
+This section documents all nested blocks that can appear inside widget or page blocks. Each subsection is collapsible — click a block name to expand its full attribute reference.
+
+<a id="nrql_query"></a>
+
+### nrql\_query: Nested Attribute Reference
+
+<details>
+<summary><i>nrql_query</i></summary>
+
+Defines a NRQL query for a widget. Most widgets accept multiple `nrql_query` blocks. For an introduction to NRQL, see the [NRQL documentation](https://docs.newrelic.com/docs/query-your-data/nrql-new-relic-query-language/get-started/introduction-nrql-new-relics-query-language/).
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `query` | Yes | string | The NRQL query string to execute. |
+| `account_id` | No | string | The account ID to run the query against, or a JSON-encoded array of account IDs for cross-account queries. Defaults to the provider-level account. |
+
+The `account_id` field accepts either a single account ID (`"1234567"`) or a JSON-encoded array for cross-account queries (`"[1234567, 7654321]"`).
+
+</details>
+
+---
+
+<a id="tooltip"></a>
+
+### tooltip: Nested Attribute Reference
+
+<details>
+<summary><i>tooltip</i></summary>
+
+Controls how data point tooltips appear when hovering over the chart.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `mode` | Yes | string | The tooltip display mode. Valid values: `all` (show all series values), `single` (show only the nearest series), `hidden` (disable tooltips entirely). |
+
+Supported by: [`widget_area`](#widget_area-argument-reference), [`widget_line`](#widget_line-argument-reference), [`widget_stacked_bar`](#widget_stacked_bar-argument-reference)
+
+</details>
+
+---
+
+<a id="chart_types"></a>
+
+### chart\_types: Nested Attribute Reference
+
+<details>
+<summary><i>chart_types</i></summary>
+
+Overrides the chart type for individual series in a combo chart, allowing you to mix line and area series within the same widget.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `series_overrides` | No | block | A list of per-series overrides. Each block requires `series_name` (string) and `chart_type` (string: `line` or `area`). |
+
+Supported by: [`widget_area`](#widget_area-argument-reference), [`widget_line`](#widget_line-argument-reference), [`widget_stacked_bar`](#widget_stacked_bar-argument-reference)
+
+</details>
+
+---
+
+<a id="chart_styles"></a>
+
+### chart\_styles: Nested Attribute Reference
+
+<details>
+<summary><i>chart_styles</i></summary>
+
+Controls the visual appearance of chart lines, points, and fills. The sub-attributes available depend on the widget type — not all widgets support all options.
+
+| Argument | Available on | Type | Description |
+|----------|-------------|------|-------------|
+| `line_interpolation` | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference), [`widget_billboard`](#widget_billboard-argument-reference), [`widget_pie`](#widget_pie-argument-reference), [`widget_histogram`](#widget_histogram-argument-reference) | string | Sets the curve style for line charts. Valid values: `linear`, `smooth`, `stepBefore`, `stepAfter`. |
+| `gradient` | All except [`widget_treemap`](#widget_treemap-argument-reference) (which has no `chart_styles`) | block | Enables gradient fill. The `enabled` (bool, required) sub-attribute controls whether the gradient is applied. |
+| `line_widths` | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference) | block | Sets the global line width and optional per-series overrides. Sub-attributes: `line_width` (int 1–4), `series_overrides` (list of `series_name`, `line_width`). |
+| `point_types` | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference) | block | Sets the global point marker shape and optional per-series overrides. Sub-attributes: `point_type` (string: `none`, `circle`, `square`, `diamond`), `series_overrides` (list of `series_name`, `point_type`). |
+
+</details>
+
+---
+
+<a id="colors"></a>
+
+### colors: Nested Attribute Reference
+
+<details>
+<summary><i>colors</i></summary>
+
+Controls the colors used for chart series. You can set a default color, choose a named palette, or override colors for individual series.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `color` | No | string | A hex color code applied to the default series (e.g. `#FF5733`). |
+| `color_palette` | No | string | A named color palette applied to all series. Valid values: `consistent`, `dynamic`, `sequentialBlue`. |
+| `series_overrides` | No | block | Per-series color overrides. Each block requires `series_name` (string) and `color` (hex string). |
+
+</details>
+
+---
+
+<a id="colors-treemap"></a>
+
+### colors (treemap): Nested Attribute Reference
+
+<details>
+<summary><i>colors (treemap)</i></summary>
+
+The [`widget_treemap`](#widget_treemap-argument-reference) `colors` block includes an additional attribute not available on other widget types.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `color` | No | string | A hex color code applied to the default series. |
+| `color_palette` | No | string | A named color palette. Valid values: `consistent`, `dynamic`, `sequentialBlue`. |
+| `group_color_mode` | No | string | Controls how colors are assigned to groups in the treemap. Valid values: `categorical`, `sequential`. Defaults to `categorical`. |
+| `series_overrides` | No | block | Per-series color overrides. Each block requires `series_name` (string) and `color` (hex string). |
+
+</details>
+
+---
+
+<a id="null_values"></a>
+
+### null\_values: Nested Attribute Reference
+
+<details>
+<summary><i>null_values</i></summary>
+
+Controls how null data points are rendered in the chart (for example, as gaps, zeros, or connected lines).
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `null_value` | No | string | The default null value rendering strategy applied to all series. |
+| `series_overrides` | No | block | Per-series null value overrides. Each block requires `series_name` (string) and `null_value` (string). |
+
+</details>
+
+---
+
+<a id="units"></a>
+
+### units: Nested Attribute Reference
+
+<details>
+<summary><i>units</i></summary>
+
+Attaches unit labels to chart series, displayed in tooltips and axis labels.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `unit` | No | string | The default unit label applied to all series (e.g. `ms`, `%`, `GB`). |
+| `series_overrides` | No | block | Per-series unit overrides. Each block requires `series_name` (string) and `unit` (string). |
+
+</details>
+
+---
+
+<a id="data_format"></a>
+
+### data\_format: Nested Attribute Reference
+
+<details>
+<summary><i>data_format</i></summary>
+
+Applies formatting rules to table columns or chart series, controlling how numeric values are displayed.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `name` | Yes | string | The name of the column or series to format. |
+| `type` | Yes | string | The format type to apply (e.g. `decimal`, `duration`, `humanized`). |
+| `format` | No | string | An optional sub-format string for the selected type. |
+| `precision` | No | int | The number of decimal places to display. |
+
+</details>
+
+---
+
+<a id="initial_sorting"></a>
+
+### initial\_sorting: Nested Attribute Reference
+
+<details>
+<summary><i>initial_sorting</i></summary>
+
+Sets the default sort column and direction for table widgets when the dashboard first loads.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `name` | Yes | string | The name of the column to sort by. |
+| `direction` | Yes | string | The sort direction. Valid values: `ascending`, `descending`. |
+
+</details>
+
+---
+
+<a id="hidden_columns"></a>
+
+### hidden\_columns: Nested Attribute Reference
+
+<details>
+<summary><i>hidden_columns</i></summary>
+
+Hides specific columns in a [`widget_table`](#widget_table-argument-reference), preventing them from being displayed to users while still allowing them to be used in threshold rules.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `column_name` | Yes | string | The exact name of the column to hide, as returned by the NRQL query. |
+
+Supported by: [`widget_table`](#widget_table-argument-reference) only.
+
+</details>
+
+---
+
+<a id="billboard_settings"></a>
+
+### billboard\_settings: Nested Attribute Reference
+
+<details>
+<summary><i>billboard_settings</i></summary>
+
+Controls the display layout and optional link configuration of a [`widget_billboard`](#widget_billboard-argument-reference).
+
+**link block:**
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `title` | No | string | The label text for the link. |
+| `url` | No | string | The destination URL for the link. |
+| `new_tab` | No | bool | When `true`, opens the link in a new browser tab. |
+
+**visual block:**
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `alignment` | No | string | Controls the billboard layout. Valid values: `STACKED`, `INLINE`. |
+| `display` | No | string | Controls which elements are shown. Valid values: `AUTO`, `ALL`, `NONE`, `LABEL`, `VALUE`. |
+
+**grid_options block:**
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `value` | No | int | The grid value setting. |
+| `label` | No | int | The grid label setting. |
+| `columns` | No | int | The number of grid columns. |
+
+Supported by: [`widget_billboard`](#widget_billboard-argument-reference) only.
+
+</details>
+
+---
+
+<a id="threshold-line"></a>
+
+### threshold (line): Nested Attribute Reference
+
+<details>
+<summary><i>threshold (line)</i></summary>
+
+Adds a visual threshold band to a [`widget_line`](#widget_line-argument-reference) chart, highlighting value ranges with color coding.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `name` | No | string | The label shown on the threshold band in the chart. |
+| `from` | No | string | The lower bound of the threshold value range. |
+| `to` | No | string | The upper bound of the threshold value range. |
+| `severity` | No | string | The color coding for this threshold. Valid values: `SUCCESS`, `WARNING`, `UNAVAILABLE`, `SEVERE`, `CRITICAL`. |
+
+Supported by: [`widget_line`](#widget_line-argument-reference) only.
+
+</details>
+
+---
+
+<a id="threshold-table"></a>
+
+### threshold (table): Nested Attribute Reference
+
+<details>
+<summary><i>threshold (table)</i></summary>
+
+Applies color coding to a specific column in a [`widget_table`](#widget_table-argument-reference) based on value ranges.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `column_name` | No | string | The name of the column to apply threshold coloring to. |
+| `from` | No | string | The lower bound of the threshold value range. |
+| `to` | No | string | The upper bound of the threshold value range. |
+| `severity` | No | string | The color coding for this threshold. Valid values: `SUCCESS`, `WARNING`, `UNAVAILABLE`, `SEVERE`, `CRITICAL`. |
+
+Supported by: [`widget_table`](#widget_table-argument-reference) only.
+
+</details>
+
+---
+
+<a id="y_axis_right"></a>
+
+### y\_axis\_right: Nested Attribute Reference
+
+<details>
+<summary><i>y_axis_right</i></summary>
+
+Configures a secondary Y-axis on the right side of a [`widget_line`](#widget_line-argument-reference) chart, useful for plotting series with different units or value ranges on the same chart.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `y_axis_right_zero` | No | bool | When `true`, forces the right Y-axis to start at zero. |
+| `y_axis_right_min` | No | float | The minimum value displayed on the right Y-axis. |
+| `y_axis_right_max` | No | float | The maximum value displayed on the right Y-axis. |
+| `y_axis_right_scale` | No | string | Sets the right Y-axis scale type. Valid values: `linear`, `logarithmic`. |
+| `y_axis_right_series` | No | set(string) | The names of series to plot on the right Y-axis instead of the left. |
+
+Supported by: [`widget_line`](#widget_line-argument-reference) only.
+
+</details>
+
+---
+
+<a id="formulas"></a>
+
+### formulas: Nested Attribute Reference
+
+<details>
+<summary><i>formulas</i></summary>
+
+The `formulas` block defines an arithmetic expression that combines two or more data series from the widget's NRQL queries. Each query must use an `AS` alias, and the formula references those aliases by name.
+
+| Attribute | Required | Type | Description |
+|-----------|----------|------|-------------|
+| `expression` | Yes | string | The arithmetic expression referencing query `AS` aliases (e.g. `errors / requests * 100`). |
+| `alias` | No | string | The display name for the computed series in the chart legend. No default. |
+
+```hcl
+widget_line {
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT count(*) AS requests TIMESERIES"
+  }
+
+  nrql_query {
+    account_id = var.account_id
+    query      = "FROM Transaction SELECT filter(count(*), WHERE error IS true) AS errors TIMESERIES"
+  }
+
+  formulas {
+    expression = "errors / requests * 100"
+    alias      = "Error Rate %"
+  }
+}
+```
+
+Supported by: [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference), [`widget_bar`](#widget_bar-argument-reference), [`widget_stacked_bar`](#widget_stacked_bar-argument-reference), [`widget_billboard`](#widget_billboard-argument-reference), [`widget_pie`](#widget_pie-argument-reference)
+
+</details>
+
+---
+
+## Dashboard Variables: Schema
+
+Dashboard-level template variables are referenced in NRQL queries as `{{variableName}}`. They appear as dropdowns or text inputs in the dashboard variables bar, allowing users to filter data without editing queries. For more information, see the [New Relic dashboard variables documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/dashboard-template-variables/).
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `name` | Yes | string | The variable identifier used in `{{name}}` interpolations within NRQL queries. |
+| `title` | Yes | string | The display label shown in the dashboard variables bar. |
+| `type` | Yes | string | The variable source type. Valid values: `enum`, `nrql`, `string`. |
+| `replacement_strategy` | Yes | string | Controls how the selected value is inserted into queries. Valid values: `default`, `identifier`, `number`, `string`. |
+| `default_values` | No | list(string) | The default selected values when the dashboard loads. |
+| `is_multi_selection` | No | bool | When `true`, allows users to select multiple values. Applies to `nrql` and `enum` types only. |
+| `item` | No | block | Defines static selectable options for `enum` type variables. See [`variable > item`](#variable-item). |
+| `nrql_query` | No | block | The query configuration for `nrql` type variables. See [`variable > nrql_query`](#variable-nrql_query-nested-attribute-reference). |
+| `options` | No | block | Behavioral options for the variable. See [`variable > options`](#variable-options-nested-attribute-reference). |
+
+---
+
+### variable > nrql\_query: Nested Attribute Reference
+
+The `nrql_query` block inside a `variable` block uses a different schema from the widget version — it accepts a list of account IDs rather than a single account ID string.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `query` | Yes | string | The NRQL query that populates the variable's selectable values. |
+| `account_ids` | No | list(int) | A list of account IDs to run the query against. Defaults to the provider-level account. |
+
+---
+
+<a id="variable-item"></a>
+
+### variable > item: Nested Attribute Reference
+
+The `item` block defines a static choice for `enum` type variables. Each `item` block represents one selectable option in the variable dropdown.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `value` | Yes | string | The value submitted to NRQL queries when this option is selected. |
+| `title` | No | string | The human-readable label shown in the dropdown. Defaults to the `value` if omitted. |
+
+Applies to: `enum` type variables only.
+
+---
+
+<a id="variable-options"></a>
+
+### variable > options: Nested Attribute Reference
+
+The `options` block configures behavioral settings for a dashboard variable, such as whether it should appear in the variables bar or respect the dashboard time picker.
+
+| Argument | Required | Type | Description |
+|----------|----------|------|-------------|
+| `ignore_time_range` | No | bool | When `true`, the variable query ignores the dashboard time picker and always runs against all available data. Applies to `nrql` type only. |
+| `excluded` | No | bool | When `true`, the variable condition is excluded from queries, effectively making it inactive. Applies to `nrql` type only. |
+| `show_apply_action` | No | bool | When `true`, shows an Apply button when selecting multiple values, so the dashboard only refreshes on confirmation. |
+| `hidden_on_variables_bar` | No | bool | When `true`, hides this variable from the dashboard variables bar while still allowing it to be used in queries. |
+
+---
 
 ## Import
 
-New Relic dashboards can be imported using their GUID, e.g.
+Dashboards are imported using their GUID:
 
-```bash
-$ terraform import newrelic_one_dashboard.my_dashboard <dashboard GUID>
+```shell
+terraform import newrelic_one_dashboard.example <dashboard_guid>
 ```
+
+The GUID is visible in the dashboard URL and in the `guid` computed attribute after creation.
+
+---
+
+## Things to Note
+
+Keep the following in mind when working with `newrelic_one_dashboard`.
+
+- **Widget ordering:** Widgets must be ordered by row and then by column in your Terraform configuration. Out-of-order widget blocks cause spurious drift on subsequent `terraform plan` runs.
+- **Version-gated features:** Some attributes require a minimum provider version. See [Minimum Version Requirements](#minimum-version-requirements).
+- You can generate a Terraform configuration for an existing dashboard using the [New Relic CLI](https://github.com/newrelic/newrelic-cli). This command introspects the dashboard via the NerdGraph API and outputs a `newrelic_one_dashboard` resource block that you can paste directly into your Terraform configuration. It is a useful starting point when migrating existing dashboards to infrastructure-as-code.
+
+```shell
+newrelic utils terraform dashboard --dashboardGuid <YOUR_DASHBOARD_GUID> --accountId <YOUR_ACCOUNT_ID>
+```
+
+---
+
+## Minimum Version Requirements
+
+<a id="minimum-version-requirements"></a>
+
+Some attributes and features were introduced in specific provider versions. If you are using an older provider version, these attributes will not be available.
+
+| Attribute / Feature | Minimum Version |
+|---------------------|-----------------|
+| `tooltip` | v3.64.0 |
+| `billboard_settings` | v3.70.3 |
+| `chart_styles.gradient`, `chart_styles.line_interpolation` | v3.81.0 |
+| `description`, `link`, `y_axis_left_scale`, `hidden_columns`, `chart_types`, `chart_styles.line_widths`, `chart_styles.point_types`, `colors.color_palette`, `colors.group_color_mode`, `widget_treemap` | v3.103.0 |
+
+---
+
+## See Also
+
+Related resources and external references.
+
+- [newrelic_one_dashboard_json](one_dashboard_json.html) — manage dashboards using a raw JSON payload instead of HCL blocks
+- [New Relic NRQL reference](https://docs.newrelic.com/docs/query-your-data/nrql-new-relic-query-language/get-started/introduction-nrql-new-relics-query-language/)
+- [New Relic dashboard variables](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/dashboard-template-variables/)
+- [New Relic Dashboards documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/introduction-dashboards/)

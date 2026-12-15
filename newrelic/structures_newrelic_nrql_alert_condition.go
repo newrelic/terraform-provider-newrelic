@@ -1015,6 +1015,11 @@ func validateNrqlConditionAttributes(ctx context.Context, d *schema.ResourceDiff
 		}
 	}
 
+	errorsList = append(errorsList, validateNrqlConditionTemplate(d)...)
+	if err := forceNewOnTemplateChange(d); err != nil {
+		errorsList = append(errorsList, err)
+	}
+
 	if len(errorsList) == 0 {
 		return nil
 	}
