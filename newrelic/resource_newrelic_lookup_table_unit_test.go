@@ -807,3 +807,44 @@ func TestLookupCSVValueSemanticEquality(t *testing.T) {
 		t.Error("comparing with another type of value is an error")
 	}
 }
+
+// The settings may come from the provider block instead of the environment.
+func TestLookupTableUsesTheProviderBlock(t *testing.T) {
+	fake, url := newFakeLookupService(t)
+	t.Setenv(lookupAPIURLEnvVar, url)
+	for _, name := range []string{"NEW_RELIC_API_KEY", "NEW_RELIC_ACCOUNT_ID", "NEW_RELIC_REGION"} {
+		t.Setenv(name, "")
+	}
+
+	ctx := context.Background()
+	server := providerserver.NewProtocol5(NewFrameworkProvider("test"))()
+	schemas, err := server.GetProviderSchema(ctx, &tfprotov5.GetProviderSchemaRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	providerType := schemas.Provider.ValueType().(tftypes.Object)
+	values := map[string]tftypes.Value{}
+	for name, attrType := range providerType.AttributeTypes {
+		values[name] = tftypes.NewValue(attrType, nil)
+	}
+	values["api_key"] = tftypes.NewValue(tftypes.String, "NRAK-test")
+	values["account_id"] = tftypes.NewValue(tftypes.Number, 99)
+	values["region"] = tftypes.NewValue(tftypes.String, "EU")
+	config, err := tfprotov5.NewDynamicValue(providerType, tftypes.NewValue(providerType, values))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := server.ConfigureProvider(ctx, &tfprotov5.ConfigureProviderRequest{TerraformVersion: "1.8.5", Config: &config})
+	if err != nil || len(resp.Diagnostics) > 0 {
+		t.Fatal(err, resp.Diagnostics)
+	}
+
+	p := &lookupProtocol{t: t, server: server, resType: schemas.ResourceSchemas["newrelic_lookup_table"].ValueType().(tftypes.Object)}
+	state := p.create(lookupConfig(p, "from_block", unitCSV, nil))
+	if id, _ := p.str(state, "id"); id != "99:from_block" {
+		t.Errorf("id = %q, the account comes from the provider block", id)
+	}
+	if _, ok := fake.tables["99/from_block"]; !ok {
+		t.Error("the table is created in the account of the provider block")
+	}
+}

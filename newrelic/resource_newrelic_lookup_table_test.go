@@ -580,3 +580,48 @@ func TestAccNewRelicLookupTable_LargeTable(t *testing.T) {
 		},
 	})
 }
+
+// Terraform creates and destroys many tables at once. Each one is its own table, and none of them
+// is lost to rate limiting.
+func TestAccNewRelicLookupTable_ManyTablesInParallel(t *testing.T) {
+	prefix := lookupTableTestPrefix + "many_" + acctest.RandString(6) + "_"
+	const tables = 25
+	for i := 0; i < tables; i++ {
+		testAccLookupTableCleanup(t, fmt.Sprintf("%s%02d", prefix, i))
+	}
+	config := fmt.Sprintf(`
+resource "newrelic_lookup_table" "many" {
+  count = %d
+  name  = "%s${format("%%02d", count.index)}"
+  csv   = "id,n\n1,${count.index}\n"
+}
+`, tables, prefix)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheckLookupTable(t) },
+		ProtoV5ProviderFactories: testAccProtoV5ProviderFactories,
+		CheckDestroy:             testAccCheckNewRelicLookupTableDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: func(s *terraform.State) error {
+					client, err := testAccNewLookupClient()
+					if err != nil {
+						return err
+					}
+					for i := 0; i < tables; i++ {
+						name := fmt.Sprintf("%s%02d", prefix, i)
+						if _, err := client.GetMetadata(context.Background(), testAccountID, name); err != nil {
+							return fmt.Errorf("table %s: %w", name, err)
+						}
+					}
+					return nil
+				},
+			},
+			{
+				Config:   config,
+				PlanOnly: true,
+			},
+		},
+	})
+}
