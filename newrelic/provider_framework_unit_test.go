@@ -4,7 +4,6 @@ package newrelic
 
 import (
 	"context"
-	"sort"
 	"strings"
 	"testing"
 
@@ -15,7 +14,34 @@ import (
 // TestMuxProviderServer builds the server Terraform talks to and checks what it exposes. Creating
 // it already fails when the schemas of the SDK and framework providers differ, which is the most
 // likely way for a change to either half to break the other.
+//
+// The SDK declares account_id and api_key as Required until their environment variables are set,
+// so the schemas have to agree whether or not they are. The CI unit job has neither set and a
+// developer's machine usually has both.
 func TestMuxProviderServer(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		accountID    string
+		apiKey       string
+		wantRequired bool
+	}{
+		{"environment variables set", "1234", "NRAK-env", false},
+		{"environment variables unset", "", "", true},
+		{"only the account set", "1234", "", true},
+		{"only the key set", "", "NRAK-env", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("NEW_RELIC_ACCOUNT_ID", tt.accountID)
+			t.Setenv("NEW_RELIC_API_KEY", tt.apiKey)
+			checkMuxProviderServer(t, map[string]bool{"account_id": tt.accountID == "", "api_key": tt.apiKey == ""})
+		})
+	}
+}
+
+// checkMuxProviderServer builds the mux server and verifies it. wantRequired tells which of the
+// provider attributes must be Required (all others are Optional).
+func checkMuxProviderServer(t *testing.T, wantRequired map[string]bool) {
+	t.Helper()
 	ctx := context.Background()
 	newServer, err := NewMuxProviderServer(ctx)
 	if err != nil {
@@ -48,22 +74,21 @@ func TestMuxProviderServer(t *testing.T) {
 	}
 
 	// The provider configuration is the SDK provider's, attribute for attribute.
-	var attributes []string
+	attributes := map[string]*tfprotov5.SchemaAttribute{}
 	for _, a := range schemas.Provider.Block.Attributes {
-		attributes = append(attributes, a.Name)
+		attributes[a.Name] = a
 	}
-	sort.Strings(attributes)
-	var want []string
+	if len(attributes) != len(sdk.Schema) {
+		t.Fatalf("the mux exposes %d provider attributes, the SDK provider has %d", len(attributes), len(sdk.Schema))
+	}
 	for name := range sdk.Schema {
-		want = append(want, name)
-	}
-	sort.Strings(want)
-	if len(attributes) != len(want) {
-		t.Fatalf("provider attributes = %v, want %v", attributes, want)
-	}
-	for i := range want {
-		if attributes[i] != want[i] {
-			t.Fatalf("provider attributes = %v, want %v", attributes, want)
+		a, ok := attributes[name]
+		if !ok {
+			t.Errorf("provider attribute %s is missing from the mux server", name)
+			continue
+		}
+		if a.Required != wantRequired[name] || a.Optional == wantRequired[name] {
+			t.Errorf("provider attribute %s: required=%v optional=%v, want required=%v", name, a.Required, a.Optional, wantRequired[name])
 		}
 	}
 }
@@ -78,7 +103,7 @@ func TestResolveFrameworkProviderSettings(t *testing.T) {
 
 	t.Run("nothing set", func(t *testing.T) {
 		clearEnv(t)
-		got := resolveFrameworkProviderSettings(frameworkProviderModel{})
+		got := resolveFrameworkProviderSettings(frameworkProviderConfig{})
 		want := frameworkProviderSettings{region: "US"}
 		if got != want {
 			t.Fatalf("got %+v, want %+v", got, want)
@@ -92,7 +117,7 @@ func TestResolveFrameworkProviderSettings(t *testing.T) {
 		t.Setenv("NEW_RELIC_REGION", "EU")
 		t.Setenv("NEW_RELIC_API_SKIP_VERIFY", "true")
 		t.Setenv("NEW_RELIC_API_CACERT", "/tmp/ca.pem")
-		got := resolveFrameworkProviderSettings(frameworkProviderModel{})
+		got := resolveFrameworkProviderSettings(frameworkProviderConfig{})
 		want := frameworkProviderSettings{accountID: 1234, apiKey: "NRAK-env", region: "EU", insecureSkipVerify: true, caCertFile: "/tmp/ca.pem"}
 		if got != want {
 			t.Fatalf("got %+v, want %+v", got, want)
@@ -105,7 +130,7 @@ func TestResolveFrameworkProviderSettings(t *testing.T) {
 		t.Setenv("NEW_RELIC_API_KEY", "NRAK-env")
 		t.Setenv("NEW_RELIC_REGION", "EU")
 		t.Setenv("NEW_RELIC_API_SKIP_VERIFY", "true")
-		got := resolveFrameworkProviderSettings(frameworkProviderModel{
+		got := resolveFrameworkProviderSettings(frameworkProviderConfig{
 			AccountID:          types.Int64Value(99),
 			APIKey:             types.StringValue("NRAK-config"),
 			Region:             types.StringValue("JP"),
@@ -121,7 +146,7 @@ func TestResolveFrameworkProviderSettings(t *testing.T) {
 	t.Run("unknown values count as unset", func(t *testing.T) {
 		clearEnv(t)
 		t.Setenv("NEW_RELIC_API_KEY", "NRAK-env")
-		got := resolveFrameworkProviderSettings(frameworkProviderModel{APIKey: types.StringUnknown(), AccountID: types.Int64Unknown()})
+		got := resolveFrameworkProviderSettings(frameworkProviderConfig{APIKey: types.StringUnknown(), AccountID: types.Int64Unknown()})
 		if got.apiKey != "NRAK-env" || got.accountID != 0 {
 			t.Fatalf("got %+v", got)
 		}
@@ -130,7 +155,7 @@ func TestResolveFrameworkProviderSettings(t *testing.T) {
 	t.Run("a malformed account id is left to the SDK half to report", func(t *testing.T) {
 		clearEnv(t)
 		t.Setenv("NEW_RELIC_ACCOUNT_ID", "not-a-number")
-		if got := resolveFrameworkProviderSettings(frameworkProviderModel{}); got.accountID != 0 {
+		if got := resolveFrameworkProviderSettings(frameworkProviderConfig{}); got.accountID != 0 {
 			t.Fatalf("got account %d", got.accountID)
 		}
 	})

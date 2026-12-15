@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -42,21 +43,13 @@ func NewFrameworkProvider(version string) provider.Provider {
 	return &frameworkProvider{version: version}
 }
 
-// frameworkProviderModel mirrors the provider configuration schema declared by Provider().
-type frameworkProviderModel struct {
-	AccountID            types.Int64  `tfsdk:"account_id"`
-	APIKey               types.String `tfsdk:"api_key"`
-	AdminAPIKey          types.String `tfsdk:"admin_api_key"`
-	Region               types.String `tfsdk:"region"`
-	APIURL               types.String `tfsdk:"api_url"`
-	SyntheticsAPIURL     types.String `tfsdk:"synthetics_api_url"`
-	InfrastructureAPIURL types.String `tfsdk:"infrastructure_api_url"`
-	NerdGraphAPIURL      types.String `tfsdk:"nerdgraph_api_url"`
-	InsightsInsertKey    types.String `tfsdk:"insights_insert_key"`
-	InsightsInsertURL    types.String `tfsdk:"insights_insert_url"`
-	InsightsQueryURL     types.String `tfsdk:"insights_query_url"`
-	InsecureSkipVerify   types.Bool   `tfsdk:"insecure_skip_verify"`
-	CACertFile           types.String `tfsdk:"cacert_file"`
+// frameworkProviderConfig holds the provider configuration values that this half uses.
+type frameworkProviderConfig struct {
+	AccountID          types.Int64
+	APIKey             types.String
+	Region             types.String
+	InsecureSkipVerify types.Bool
+	CACertFile         types.String
 }
 
 func (p *frameworkProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
@@ -64,35 +57,42 @@ func (p *frameworkProvider) Metadata(_ context.Context, _ provider.MetadataReque
 	resp.Version = p.version
 }
 
-// Schema must stay identical to the schema of Provider(): the mux server refuses to start when
-// the two differ, and TestFrameworkProviderSchemaMatchesSDKProvider fails first.
-//
-// Attributes that the SDK provider declares as Required with an environment default (account_id,
-// api_key) are Optional here because that is how the SDK exposes them to Terraform: the value may
-// come from the environment.
+// Schema is derived from the schema of the SDK provider, which the mux requires both halves to
+// declare identically.
 func (p *frameworkProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
-	const deprecationMsgBaseURLs = "New Relic internal use only. API URLs are now configured based on the configured region."
-
-	resp.Schema = schema.Schema{
-		Attributes: map[string]schema.Attribute{
-			"account_id":    schema.Int64Attribute{Optional: true, Sensitive: true},
-			"api_key":       schema.StringAttribute{Optional: true, Sensitive: true},
-			"admin_api_key": schema.StringAttribute{Optional: true, Sensitive: true},
-			"region": schema.StringAttribute{
-				Optional:    true,
-				Description: "The data center for which your New Relic account is configured. Only one region per provider block is permitted.",
-			},
-			"api_url":                schema.StringAttribute{Optional: true, DeprecationMessage: deprecationMsgBaseURLs},
-			"synthetics_api_url":     schema.StringAttribute{Optional: true, DeprecationMessage: deprecationMsgBaseURLs},
-			"infrastructure_api_url": schema.StringAttribute{Optional: true, DeprecationMessage: deprecationMsgBaseURLs},
-			"nerdgraph_api_url":      schema.StringAttribute{Optional: true, DeprecationMessage: deprecationMsgBaseURLs},
-			"insights_insert_key":    schema.StringAttribute{Optional: true, Sensitive: true},
-			"insights_insert_url":    schema.StringAttribute{Optional: true},
-			"insights_query_url":     schema.StringAttribute{Optional: true},
-			"insecure_skip_verify":   schema.BoolAttribute{Optional: true},
-			"cacert_file":            schema.StringAttribute{Optional: true},
-		},
+	sdkAttributes := sdkProviderSchema()
+	attributes := make(map[string]schema.Attribute, len(sdkAttributes))
+	for name, s := range sdkAttributes {
+		attribute, err := frameworkProviderAttribute(s)
+		if err != nil {
+			resp.Diagnostics.AddError("Unsupported provider attribute", fmt.Sprintf("The provider attribute %q cannot be declared by the framework provider: %s.", name, err))
+			return
+		}
+		attributes[name] = attribute
 	}
+	resp.Schema = schema.Schema{Attributes: attributes}
+}
+
+// frameworkProviderAttribute declares an attribute of the SDK provider the way the SDK exposes it to
+// Terraform. The SDK turns a Required attribute with a DefaultFunc into an Optional one when the
+// DefaultFunc supplies a value, which for the environment variables of this provider means that
+// api_key and account_id are Required until their variables are set.
+func frameworkProviderAttribute(s *sdkschema.Schema) (schema.Attribute, error) {
+	required, optional := s.Required, s.Optional
+	if required && s.DefaultFunc != nil {
+		if v, err := s.DefaultFunc(); err != nil || v != nil {
+			required, optional = false, true
+		}
+	}
+	switch s.Type {
+	case sdkschema.TypeString:
+		return schema.StringAttribute{Required: required, Optional: optional, Sensitive: s.Sensitive, Description: s.Description, DeprecationMessage: s.Deprecated}, nil
+	case sdkschema.TypeInt:
+		return schema.Int64Attribute{Required: required, Optional: optional, Sensitive: s.Sensitive, Description: s.Description, DeprecationMessage: s.Deprecated}, nil
+	case sdkschema.TypeBool:
+		return schema.BoolAttribute{Required: required, Optional: optional, Sensitive: s.Sensitive, Description: s.Description, DeprecationMessage: s.Deprecated}, nil
+	}
+	return nil, fmt.Errorf("the type %s is not supported", s.Type)
 }
 
 // frameworkProviderData is what the provider hands to its resources.
@@ -105,13 +105,17 @@ type frameworkProviderData struct {
 }
 
 func (p *frameworkProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
-	var model frameworkProviderModel
-	resp.Diagnostics.Append(req.Config.Get(ctx, &model)...)
+	var cfg frameworkProviderConfig
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("account_id"), &cfg.AccountID)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("api_key"), &cfg.APIKey)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("region"), &cfg.Region)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("insecure_skip_verify"), &cfg.InsecureSkipVerify)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("cacert_file"), &cfg.CACertFile)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	settings := resolveFrameworkProviderSettings(model)
+	settings := resolveFrameworkProviderSettings(cfg)
 	data := &frameworkProviderData{
 		AccountID:    settings.accountID,
 		LookupClient: sync.OnceValues(func() (*lookup.Client, error) { return settings.newLookupClient(req.TerraformVersion) }),
@@ -145,7 +149,7 @@ type frameworkProviderSettings struct {
 // resolveFrameworkProviderSettings applies the same fallbacks the SDK provider applies. The SDK
 // declares them as DefaultFuncs on its schema, so those are called here and the environment
 // variable names stay in one place.
-func resolveFrameworkProviderSettings(m frameworkProviderModel) frameworkProviderSettings {
+func resolveFrameworkProviderSettings(m frameworkProviderConfig) frameworkProviderSettings {
 	sdkSchema := sdkProviderSchema()
 	sdkDefault := func(attribute string) interface{} {
 		if s, ok := sdkSchema[attribute]; ok && s.DefaultFunc != nil {
