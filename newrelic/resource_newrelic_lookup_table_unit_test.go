@@ -760,6 +760,7 @@ func TestLookupTableWithoutAnAccount(t *testing.T) {
 func TestLookupTableUnavailableRegionOnlyAffectsTheResource(t *testing.T) {
 	t.Setenv(lookupAPIURLEnvVar, "")
 	t.Setenv("NEW_RELIC_API_KEY", "NRAK-test")
+	t.Setenv("NEW_RELIC_ACCOUNT_ID", "42")
 	t.Setenv("NEW_RELIC_REGION", "GOV")
 	ctx := context.Background()
 	server := providerserver.NewProtocol5(NewFrameworkProvider("test"))()
