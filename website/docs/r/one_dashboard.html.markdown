@@ -139,7 +139,7 @@ Each `page` block defines one tab of the dashboard. Dashboards must have at leas
 
 Each page may contain any number of widget blocks. See [Widget Types](#dashboard-pages-widgets-and-supported-types).
 
-### Understanding the Dashboard Structure
+## Understanding the Dashboard Structure
 
 A `newrelic_one_dashboard` resource has a fixed three-level hierarchy. `page` and `variable` blocks are siblings at the top level of the resource — variables are **not** nested inside pages.
 
@@ -289,7 +289,7 @@ The following attributes are only available on specific widget types as indicate
 Each widget type is documented below in a collapsible section. Click a widget name to expand its full argument reference and an HCL example.
 
 <details>
-<summary>widget_area</summary>
+<summary><i>widget_area</i></summary>
 
 ### widget\_area: Argument Reference
 
@@ -352,7 +352,7 @@ widget_area {
 </details>
 
 <details>
-<summary>widget_bar</summary>
+<summary><i>widget_bar</i></summary>
 
 ### widget\_bar: Argument Reference
 
@@ -404,7 +404,7 @@ widget_bar {
 </details>
 
 <details>
-<summary>widget_billboard</summary>
+<summary><i>widget_billboard</i></summary>
 
 ### widget\_billboard: Argument Reference
 
@@ -465,7 +465,7 @@ widget_billboard {
 </details>
 
 <details>
-<summary>widget_bullet</summary>
+<summary><i>widget_bullet</i></summary>
 
 ### widget\_bullet: Argument Reference
 
@@ -515,7 +515,7 @@ widget_bullet {
 </details>
 
 <details>
-<summary>widget_funnel</summary>
+<summary><i>widget_funnel</i></summary>
 
 ### widget\_funnel: Argument Reference
 
@@ -562,7 +562,7 @@ widget_funnel {
 </details>
 
 <details>
-<summary>widget_heatmap</summary>
+<summary><i>widget_heatmap</i></summary>
 
 ### widget\_heatmap: Argument Reference
 
@@ -611,7 +611,7 @@ widget_heatmap {
 </details>
 
 <details>
-<summary>widget_histogram</summary>
+<summary><i>widget_histogram</i></summary>
 
 ### widget\_histogram: Argument Reference
 
@@ -658,7 +658,7 @@ widget_histogram {
 </details>
 
 <details>
-<summary>widget_json</summary>
+<summary><i>widget_json</i></summary>
 
 ### widget\_json: Argument Reference
 
@@ -705,7 +705,7 @@ widget_json {
 </details>
 
 <details>
-<summary>widget_line</summary>
+<summary><i>widget_line</i></summary>
 
 ### widget\_line: Argument Reference
 
@@ -787,7 +787,7 @@ widget_line {
 </details>
 
 <details>
-<summary>widget_log_table</summary>
+<summary><i>widget_log_table</i></summary>
 
 ### widget\_log\_table: Argument Reference
 
@@ -834,7 +834,7 @@ widget_log_table {
 </details>
 
 <details>
-<summary>widget_markdown</summary>
+<summary><i>widget_markdown</i></summary>
 
 ### widget\_markdown: Argument Reference
 
@@ -880,7 +880,7 @@ widget_markdown {
 </details>
 
 <details>
-<summary>widget_pie</summary>
+<summary><i>widget_pie</i></summary>
 
 ### widget\_pie: Argument Reference
 
@@ -932,7 +932,7 @@ widget_pie {
 </details>
 
 <details>
-<summary>widget_stacked_bar</summary>
+<summary><i>widget_stacked_bar</i></summary>
 
 ### widget\_stacked\_bar: Argument Reference
 
@@ -992,7 +992,7 @@ widget_stacked_bar {
 </details>
 
 <details>
-<summary>widget_table</summary>
+<summary><i>widget_table</i></summary>
 
 ### widget\_table: Argument Reference
 
@@ -1065,7 +1065,7 @@ widget_table {
 </details>
 
 <details>
-<summary>widget_treemap</summary>
+<summary><i>widget_treemap</i></summary>
 
 ### widget\_treemap: Argument Reference
 
@@ -1146,7 +1146,7 @@ The `account_id` field accepts either a single account ID (`"1234567"`) or a JSO
 ### tooltip: Nested Attribute Reference
 
 <details>
-<summary>tooltip</summary>
+<summary><i>tooltip</i></summary>
 
 Controls how data point tooltips appear when hovering over the chart.
 
@@ -1165,7 +1165,7 @@ Supported by: [`widget_area`](#widget_area-argument-reference), [`widget_line`](
 ### chart\_types: Nested Attribute Reference
 
 <details>
-<summary>chart_types</summary>
+<summary><i>chart_types</i></summary>
 
 Overrides the chart type for individual series in a combo chart, allowing you to mix line and area series within the same widget.
 
@@ -1184,7 +1184,7 @@ Supported by: [`widget_area`](#widget_area-argument-reference), [`widget_line`](
 ### chart\_styles: Nested Attribute Reference
 
 <details>
-<summary>chart_styles</summary>
+<summary><i>chart_styles</i></summary>
 
 Controls the visual appearance of chart lines, points, and fills. The sub-attributes available depend on the widget type — not all widgets support all options.
 
@@ -1204,7 +1204,7 @@ Controls the visual appearance of chart lines, points, and fills. The sub-attrib
 ### colors: Nested Attribute Reference
 
 <details>
-<summary>colors</summary>
+<summary><i>colors</i></summary>
 
 Controls the colors used for chart series. You can set a default color, choose a named palette, or override colors for individual series.
 
@@ -1223,7 +1223,7 @@ Controls the colors used for chart series. You can set a default color, choose a
 ### colors (treemap): Nested Attribute Reference
 
 <details>
-<summary>colors (treemap)</summary>
+<summary><i>colors (treemap)</i></summary>
 
 The [`widget_treemap`](#widget_treemap-argument-reference) `colors` block includes an additional attribute not available on other widget types.
 
@@ -1243,7 +1243,7 @@ The [`widget_treemap`](#widget_treemap-argument-reference) `colors` block includ
 ### null\_values: Nested Attribute Reference
 
 <details>
-<summary>null_values</summary>
+<summary><i>null_values</i></summary>
 
 Controls how null data points are rendered in the chart (for example, as gaps, zeros, or connected lines).
 
@@ -1261,7 +1261,7 @@ Controls how null data points are rendered in the chart (for example, as gaps, z
 ### units: Nested Attribute Reference
 
 <details>
-<summary>units</summary>
+<summary><i>units</i></summary>
 
 Attaches unit labels to chart series, displayed in tooltips and axis labels.
 
@@ -1279,7 +1279,7 @@ Attaches unit labels to chart series, displayed in tooltips and axis labels.
 ### data\_format: Nested Attribute Reference
 
 <details>
-<summary>data_format</summary>
+<summary><i>data_format</i></summary>
 
 Applies formatting rules to table columns or chart series, controlling how numeric values are displayed.
 
@@ -1299,7 +1299,7 @@ Applies formatting rules to table columns or chart series, controlling how numer
 ### initial\_sorting: Nested Attribute Reference
 
 <details>
-<summary>initial_sorting</summary>
+<summary><i>initial_sorting</i></summary>
 
 Sets the default sort column and direction for table widgets when the dashboard first loads.
 
@@ -1317,7 +1317,7 @@ Sets the default sort column and direction for table widgets when the dashboard 
 ### hidden\_columns: Nested Attribute Reference
 
 <details>
-<summary>hidden_columns</summary>
+<summary><i>hidden_columns</i></summary>
 
 Hides specific columns in a [`widget_table`](#widget_table-argument-reference), preventing them from being displayed to users while still allowing them to be used in threshold rules.
 
@@ -1336,7 +1336,7 @@ Supported by: [`widget_table`](#widget_table-argument-reference) only.
 ### billboard\_settings: Nested Attribute Reference
 
 <details>
-<summary>billboard_settings</summary>
+<summary><i>billboard_settings</i></summary>
 
 Controls the display layout and optional link configuration of a [`widget_billboard`](#widget_billboard-argument-reference).
 
@@ -1374,7 +1374,7 @@ Supported by: [`widget_billboard`](#widget_billboard-argument-reference) only.
 ### threshold (line): Nested Attribute Reference
 
 <details>
-<summary>threshold (line)</summary>
+<summary><i>threshold (line)</i></summary>
 
 Adds a visual threshold band to a [`widget_line`](#widget_line-argument-reference) chart, highlighting value ranges with color coding.
 
@@ -1396,7 +1396,7 @@ Supported by: [`widget_line`](#widget_line-argument-reference) only.
 ### threshold (table): Nested Attribute Reference
 
 <details>
-<summary>threshold (table)</summary>
+<summary><i>threshold (table)</i></summary>
 
 Applies color coding to a specific column in a [`widget_table`](#widget_table-argument-reference) based on value ranges.
 
@@ -1418,7 +1418,7 @@ Supported by: [`widget_table`](#widget_table-argument-reference) only.
 ### y\_axis\_right: Nested Attribute Reference
 
 <details>
-<summary>y_axis_right</summary>
+<summary><i>y_axis_right</i></summary>
 
 Configures a secondary Y-axis on the right side of a [`widget_line`](#widget_line-argument-reference) chart, useful for plotting series with different units or value ranges on the same chart.
 
@@ -1441,7 +1441,7 @@ Supported by: [`widget_line`](#widget_line-argument-reference) only.
 ### formulas: Nested Attribute Reference
 
 <details>
-<summary>formulas</summary>
+<summary><i>formulas</i></summary>
 
 The `formulas` block defines an arithmetic expression that combines two or more data series from the widget's NRQL queries. Each query must use an `AS` alias, and the formula references those aliases by name.
 
@@ -1479,9 +1479,6 @@ Supported by: [`widget_line`](#widget_line-argument-reference), [`widget_area`](
 
 Dashboard-level template variables are referenced in NRQL queries as `{{variableName}}`. They appear as dropdowns or text inputs in the dashboard variables bar, allowing users to filter data without editing queries. For more information, see the [New Relic dashboard variables documentation](https://docs.newrelic.com/docs/query-your-data/explore-query-data/dashboards/dashboard-template-variables/).
 
-<details>
-<summary>variable</summary>
-
 | Argument | Required | Type | Description |
 |----------|----------|------|-------------|
 | `name` | Yes | string | The variable identifier used in `{{name}}` interpolations within NRQL queries. |
@@ -1493,8 +1490,6 @@ Dashboard-level template variables are referenced in NRQL queries as `{{variable
 | `item` | No | block | Defines static selectable options for `enum` type variables. See [`variable > item`](#variable-item). |
 | `nrql_query` | No | block | The query configuration for `nrql` type variables. See [`variable > nrql_query`](#variable-nrql_query-nested-attribute-reference). |
 | `options` | No | block | Behavioral options for the variable. See [`variable > options`](#variable-options-nested-attribute-reference). |
-
-</details>
 
 ---
 
