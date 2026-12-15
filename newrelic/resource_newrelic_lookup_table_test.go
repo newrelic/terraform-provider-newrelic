@@ -21,6 +21,29 @@ import (
 
 const lookupTableTestPrefix = "tf_test_lookup_"
 
+// Some tests of other resources replace NEW_RELIC_API_KEY and NEW_RELIC_ACCOUNT_ID in the process
+// environment for the whole run of the package (the fleet tests do, and then pause as parallel
+// tests), so the tests here never read them again after the process starts. They use these copies
+// and give the provider its settings in a provider block.
+var (
+	lookupTestAPIKey = os.Getenv("NEW_RELIC_API_KEY")
+	lookupTestRegion = os.Getenv("NEW_RELIC_REGION")
+)
+
+func testAccLookupProviderBlock() string {
+	region := lookupTestRegion
+	if region == "" {
+		region = "US"
+	}
+	return fmt.Sprintf(`
+provider "newrelic" {
+  account_id = %d
+  api_key    = %s
+  region     = %s
+}
+`, testAccountID, testAccHCLString(lookupTestAPIKey), testAccHCLString(region))
+}
+
 func testAccLookupTableName() string {
 	return lookupTableTestPrefix + acctest.RandString(10)
 }
@@ -31,11 +54,11 @@ func testAccNewLookupClient() (*lookup.Client, error) {
 	baseURL := os.Getenv(lookupAPIURLEnvVar)
 	if baseURL == "" {
 		var err error
-		if baseURL, err = lookup.BaseURLForRegion(os.Getenv("NEW_RELIC_REGION")); err != nil {
+		if baseURL, err = lookup.BaseURLForRegion(lookupTestRegion); err != nil {
 			return nil, err
 		}
 	}
-	return lookup.NewClient(lookup.Config{BaseURL: baseURL, APIKey: os.Getenv("NEW_RELIC_API_KEY"), UserAgent: "terraform-provider-newrelic acceptance tests"})
+	return lookup.NewClient(lookup.Config{BaseURL: baseURL, APIKey: lookupTestAPIKey, UserAgent: "terraform-provider-newrelic acceptance tests"})
 }
 
 // testAccLookupClient is testAccNewLookupClient for test setup: it skips the test when the region
@@ -53,7 +76,7 @@ func testAccLookupClient(t testing.TB) *lookup.Client {
 // left behind (the account holds at most 250 tables). Only tables that carry this test prefix and
 // are more than two hours old are removed, so concurrent runs are not affected.
 func testAccPreCheckLookupTable(t *testing.T) {
-	testAccPreCheckEnvVars(t)
+	testAccPreCheckLookupTableCredentials(t)
 	client := testAccLookupClient(t)
 	ctx := context.Background()
 	tables, err := client.List(ctx, testAccountID)
@@ -66,6 +89,12 @@ func testAccPreCheckLookupTable(t *testing.T) {
 				t.Logf("could not remove the stale test table %s: %v", table.Name, err)
 			}
 		}
+	}
+}
+
+func testAccPreCheckLookupTableCredentials(t *testing.T) {
+	if lookupTestAPIKey == "" || testAccountID == 0 {
+		t.Skip("NEW_RELIC_API_KEY and NEW_RELIC_ACCOUNT_ID must be set for acceptance tests")
 	}
 }
 
@@ -101,13 +130,13 @@ func testAccHCLString(s string) string {
 }
 
 func testAccLookupTableConfig(name, csv string, extraArguments ...string) string {
-	return fmt.Sprintf(`
+	return fmt.Sprintf(`%s
 resource "newrelic_lookup_table" "test" {
   name = %s
   csv  = %s
   %s
 }
-`, testAccHCLString(name), testAccHCLString(csv), strings.Join(extraArguments, "\n  "))
+`, testAccLookupProviderBlock(), testAccHCLString(name), testAccHCLString(csv), strings.Join(extraArguments, "\n  "))
 }
 
 const lookupTableBasicCSV = "id,region,tier\n1,us-east,gold\n2,us-west,silver\n3,eu-central,bronze\n"
@@ -538,7 +567,7 @@ func TestAccNewRelicLookupTable_InvalidConfiguration(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resource.Test(t, resource.TestCase{
-				PreCheck:                 func() { testAccPreCheckEnvVars(t) },
+				PreCheck:                 func() { testAccPreCheckLookupTableCredentials(t) },
 				ProtoV5ProviderFactories: testAccProtoV5ProviderFactories,
 				Steps: []resource.TestStep{
 					{
@@ -589,13 +618,13 @@ func TestAccNewRelicLookupTable_ManyTablesInParallel(t *testing.T) {
 	for i := 0; i < tables; i++ {
 		testAccLookupTableCleanup(t, fmt.Sprintf("%s%02d", prefix, i))
 	}
-	config := fmt.Sprintf(`
+	config := fmt.Sprintf(`%s
 resource "newrelic_lookup_table" "many" {
   count = %d
   name  = "%s${format("%%02d", count.index)}"
   csv   = "id,n\n1,${count.index}\n"
 }
-`, tables, prefix)
+`, testAccLookupProviderBlock(), tables, prefix)
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheckLookupTable(t) },
