@@ -47,6 +47,7 @@ The following arguments are supported:
 * `auth_basic` - (Optional) A nested block that describes a basic username and password authentication credentials. Only one auth_basic block is permitted per notification destination definition.  See [Nested auth_basic blocks](#nested-auth_basic-blocks) below for details.
 * `auth_token` - (Optional) A nested block that describes a token authentication credentials. Only one auth_token block is permitted per notification destination definition.  See [Nested auth_token blocks](#nested-auth_token-blocks) below for details.
 * `auth_custom_header` - (Optional) A nested block that describes a custom header authentication credentials. This field is required when the destination type is WORKFLOW_AUTOMATION and optional for other destination types. Multiple blocks are permitted per notification destination definition. See [Nested auth_custom_header blocks](#nested-authcustomheader-blocks) below for details.
+* `auth_oauth2` - (Optional) A nested block that describes OAuth2 authentication credentials, for example the `CLIENT_CREDENTIALS` grant for machine-to-machine (M2M) webhooks. Only one auth_oauth2 block is permitted per notification destination definition. See [Nested auth_oauth2 blocks](#nested-auth_oauth2-blocks) below for details.
 * `secure_url` - (Optional) A nested block that describes a URL that contains sensitive data at the path or parameters. Only one secure_url block is permitted per notification destination definition. See [Nested secure_url blocks](#nested-secureurl-blocks) below for details.
 * `property` - (Required) A nested block that describes a notification destination property. See [Nested property blocks](#nested-property-blocks) below for details.
 
@@ -65,7 +66,23 @@ The following arguments are supported:
 * `key` - (Required) The key of the header.
 * `value` - (Required) The secret value of the header.
 
-~> **NOTE:** OAuth2 authentication type is not available via terraform for notifications destinations.
+### Nested `auth_oauth2` blocks
+
+* `grant_type` - (Required) The OAuth2 grant type. One of: `AUTHORIZATION_CODE`, `CLIENT_CREDENTIALS`. Use `CLIENT_CREDENTIALS` for machine-to-machine (M2M) webhooks.
+* `access_token_url` - (Required) The URL used to obtain the access token.
+* `client_id` - (Required) The OAuth2 client ID.
+* `client_secret` - (Required) The OAuth2 client secret.
+* `authorization_url` - (Optional) The OAuth2 authorization URL. Required by the API for the `AUTHORIZATION_CODE` grant; not needed for `CLIENT_CREDENTIALS`.
+* `audience` - (Optional) The audience of the access token.
+* `scope` - (Optional) The scope requested for the access token.
+* `token` - (Optional) An existing access token. Required by the API for the `AUTHORIZATION_CODE` grant.
+* `refresh_token` - (Optional) An existing refresh token.
+* `refreshable` - (Optional) Whether the access token is refreshable.
+* `refresh_interval` - (Optional) How often, in seconds, the access token is refreshed. When omitted, New Relic chooses a value (observed: `1800`) and it is stored in state.
+
+~> **NOTE:** `auth_basic`, `auth_token`, `auth_custom_header` and `auth_oauth2` are mutually exclusive. Secrets (`client_secret`, `token`, `refresh_token`) and the `grant_type` and `audience` values are not returned by the API, so they are kept from your configuration. The `SLACK` and `SLACK_COLLABORATION` types still use a browser-based OAuth flow and cannot be created via terraform.
+
+See [Webhook authentication examples](#webhook-authentication-examples) for an example of every supported auth type.
 
 ### Nested `secure_url` blocks
 
@@ -112,6 +129,213 @@ In addition to all arguments above, the following attributes are exported:
 ## Additional Examples
 
 ~> **NOTE:** We support all properties. The mentioned properties are just an example.
+
+#### Webhook authentication examples
+
+A `WEBHOOK` destination supports one authentication method at a time: none, `auth_basic`, `auth_token`, `auth_custom_header` or `auth_oauth2`. Only the block you configure is sent to New Relic.
+
+##### Webhook with no authentication
+
+```hcl
+resource "newrelic_notification_destination" "webhook_no_auth" {
+  account_id = 12345678
+  name       = "webhook-no-auth"
+  type       = "WEBHOOK"
+
+  property {
+    key   = "url"
+    value = "https://example.com/webhook"
+  }
+}
+```
+
+##### Webhook with basic authentication
+
+```hcl
+resource "newrelic_notification_destination" "webhook_basic" {
+  account_id = 12345678
+  name       = "webhook-basic-auth"
+  type       = "WEBHOOK"
+
+  property {
+    key   = "url"
+    value = "https://example.com/webhook"
+  }
+
+  auth_basic {
+    user     = "username"
+    password = "password"
+  }
+}
+```
+
+##### Webhook with token authentication
+
+```hcl
+resource "newrelic_notification_destination" "webhook_token" {
+  account_id = 12345678
+  name       = "webhook-token-auth"
+  type       = "WEBHOOK"
+
+  property {
+    key   = "url"
+    value = "https://example.com/webhook"
+  }
+
+  auth_token {
+    prefix = "Bearer"
+    token  = "my-secret-token"
+  }
+}
+```
+
+##### Webhook with a custom header
+
+```hcl
+resource "newrelic_notification_destination" "webhook_custom_header" {
+  account_id = 12345678
+  name       = "webhook-custom-header-auth"
+  type       = "WEBHOOK"
+
+  property {
+    key   = "url"
+    value = "https://example.com/webhook"
+  }
+
+  auth_custom_header {
+    key   = "X-Api-Key"
+    value = "my-secret-api-key"
+  }
+}
+```
+
+##### Webhook with multiple custom headers
+
+```hcl
+resource "newrelic_notification_destination" "webhook_custom_headers" {
+  account_id = 12345678
+  name       = "webhook-multiple-custom-headers"
+  type       = "WEBHOOK"
+
+  property {
+    key   = "url"
+    value = "https://example.com/webhook"
+  }
+
+  auth_custom_header {
+    key   = "X-Api-Key"
+    value = "my-secret-api-key"
+  }
+
+  auth_custom_header {
+    key   = "X-Tenant-Id"
+    value = "my-tenant-id"
+  }
+}
+```
+
+##### Webhook with OAuth2 machine-to-machine (M2M) authentication
+
+The `CLIENT_CREDENTIALS` grant needs no user interaction. New Relic requests an access token from `access_token_url` with the client ID and secret, and sends it with each notification. When the destination is created, New Relic calls the token endpoint to validate the credentials, so `access_token_url` must be reachable and return a valid token.
+
+```hcl
+resource "newrelic_notification_destination" "webhook_oauth2_m2m" {
+  account_id = 12345678
+  name       = "webhook-oauth2-m2m"
+  type       = "WEBHOOK"
+
+  property {
+    key   = "url"
+    value = "https://example.com/webhook"
+  }
+
+  auth_oauth2 {
+    grant_type       = "CLIENT_CREDENTIALS"
+    access_token_url = "https://auth.example.com/oauth/token"
+    client_id        = "my-client-id"
+    client_secret    = "my-client-secret"
+  }
+}
+```
+
+##### Webhook with OAuth2 M2M authentication, all optional fields
+
+```hcl
+resource "newrelic_notification_destination" "webhook_oauth2_m2m_full" {
+  account_id = 12345678
+  name       = "webhook-oauth2-m2m-full"
+  type       = "WEBHOOK"
+
+  property {
+    key   = "url"
+    value = "https://example.com/webhook"
+  }
+
+  auth_oauth2 {
+    grant_type       = "CLIENT_CREDENTIALS"
+    access_token_url = "https://auth.example.com/oauth/token"
+    client_id        = "my-client-id"
+    client_secret    = "my-client-secret"
+    audience         = "https://api.example.com"
+    scope            = "read:alerts"
+  }
+}
+```
+
+##### Webhook with OAuth2 authorization code authentication
+
+```hcl
+resource "newrelic_notification_destination" "webhook_oauth2_auth_code" {
+  account_id = 12345678
+  name       = "webhook-oauth2-authorization-code"
+  type       = "WEBHOOK"
+
+  property {
+    key   = "url"
+    value = "https://example.com/webhook"
+  }
+
+  auth_oauth2 {
+    grant_type        = "AUTHORIZATION_CODE"
+    authorization_url = "https://auth.example.com/oauth/authorize"
+    access_token_url  = "https://auth.example.com/oauth/token"
+    client_id         = "my-client-id"
+    client_secret     = "my-client-secret"
+    token             = "my-access-token"
+    scope             = "read:alerts"
+  }
+}
+```
+
+##### Webhook with OAuth2 in an organization scope
+
+`auth_oauth2` works the same way with a [cross account destination](#cross-account-destinations); add the `scope` block.
+
+```hcl
+resource "newrelic_notification_destination" "webhook_oauth2_org" {
+  name = "webhook-oauth2-m2m-org"
+  type = "WEBHOOK"
+
+  property {
+    key   = "url"
+    value = "https://example.com/webhook"
+  }
+
+  auth_oauth2 {
+    grant_type       = "CLIENT_CREDENTIALS"
+    access_token_url = "https://auth.example.com/oauth/token"
+    client_id        = "my-client-id"
+    client_secret    = "my-client-secret"
+  }
+
+  scope {
+    type = "ORGANIZATION"
+    id   = "00000000-0000-0000-0000-000000000000"
+  }
+}
+```
+
+~> **NOTE:** Avoid hardcoding secrets in real configurations. Pass `client_secret`, `token` and similar values through sensitive variables or a secrets manager.
 
 #### WORKFLOW_AUTOMATION
 

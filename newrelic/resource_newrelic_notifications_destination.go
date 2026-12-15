@@ -57,7 +57,7 @@ func resourceNewRelicNotificationDestination() *schema.Resource {
 				Type:          schema.TypeList,
 				Optional:      true,
 				MaxItems:      1,
-				ConflictsWith: []string{"auth_token", "auth_custom_header"},
+				ConflictsWith: []string{"auth_token", "auth_custom_header", "auth_oauth2"},
 				Description:   "Basic username and password authentication credentials.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
@@ -77,7 +77,7 @@ func resourceNewRelicNotificationDestination() *schema.Resource {
 				Type:          schema.TypeList,
 				Optional:      true,
 				MaxItems:      1,
-				ConflictsWith: []string{"auth_basic", "auth_custom_header"},
+				ConflictsWith: []string{"auth_basic", "auth_custom_header", "auth_oauth2"},
 				Description:   "Token authentication credentials.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
@@ -96,7 +96,7 @@ func resourceNewRelicNotificationDestination() *schema.Resource {
 			"auth_custom_header": {
 				Type:          schema.TypeList,
 				Optional:      true,
-				ConflictsWith: []string{"auth_basic", "auth_token"},
+				ConflictsWith: []string{"auth_basic", "auth_token", "auth_oauth2"},
 				Description:   "Custom header based authentication",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
@@ -108,6 +108,83 @@ func resourceNewRelicNotificationDestination() *schema.Resource {
 							Type:      schema.TypeString,
 							Required:  true,
 							Sensitive: true,
+						},
+					},
+				},
+			},
+			"auth_oauth2": {
+				Type:          schema.TypeList,
+				Optional:      true,
+				MaxItems:      1,
+				ConflictsWith: []string{"auth_basic", "auth_token", "auth_custom_header"},
+				Description:   "OAuth2 authentication credentials, e.g. the client credentials grant for machine-to-machine (M2M) webhooks.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"grant_type": {
+							Type:         schema.TypeString,
+							Required:     true,
+							ValidateFunc: validation.StringInSlice(listValidNotificationsOAuth2GrantTypes(), false),
+							Description:  fmt.Sprintf("(Required) The OAuth2 grant type. One of: (%s).", strings.Join(listValidNotificationsOAuth2GrantTypes(), ", ")),
+						},
+						"access_token_url": {
+							Type:        schema.TypeString,
+							Required:    true,
+							Description: "(Required) The URL used to obtain the access token.",
+						},
+						"authorization_url": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "The OAuth2 authorization URL. Not needed for the client credentials grant.",
+						},
+						"client_id": {
+							Type:        schema.TypeString,
+							Required:    true,
+							Description: "(Required) The OAuth2 client ID.",
+						},
+						"client_secret": {
+							Type:        schema.TypeString,
+							Required:    true,
+							Sensitive:   true,
+							Description: "(Required) The OAuth2 client secret.",
+						},
+						"audience": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "The audience of the access token.",
+						},
+						"scope": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "The scope requested for the access token.",
+						},
+						"prefix": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Computed:    true,
+							Description: "The prefix of the access token in the Authorization header, e.g. Bearer. Defaults to the value chosen by New Relic when omitted.",
+						},
+						"token": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Sensitive:   true,
+							Description: "An existing access token.",
+						},
+						"refresh_token": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Sensitive:   true,
+							Description: "An existing refresh token.",
+						},
+						"refreshable": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							Description: "Whether the access token is refreshable.",
+						},
+						"refresh_interval": {
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Computed:    true,
+							Description: "How often, in seconds, the access token is refreshed. Defaults to the value chosen by New Relic when omitted.",
 						},
 					},
 				},
