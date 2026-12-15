@@ -147,6 +147,37 @@ func TestAccNewRelicFleet_WithTags(t *testing.T) {
 	})
 }
 
+// Needs FleetManager/agent_control_mode_enabled on for the test organization.
+func TestAccNewRelicFleet_Traits(t *testing.T) {
+	resourceName := "newrelic_fleet.traits"
+	rName := fmt.Sprintf("tf-test-traits-%s", acctest.RandString(5))
+
+	setupFleetTestCredentials(t)
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheckFleetEnvVars(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicFleetDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccNewRelicFleetConfigTraits(rName),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicFleetExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "traits.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "traits.0.agent_control_mode", "CONFIG_AGENTS_ONLY"),
+					resource.TestCheckResourceAttr(resourceName, "traits.0.products.#", "1"),
+					resource.TestCheckTypeSetElemAttr(resourceName, "traits.0.products.*", "PIPELINE_CONTROL_GATEWAY"),
+				),
+			},
+			{
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 // Error case tests
 
 func TestAccNewRelicFleet_MissingOperatingSystemForHost(t *testing.T) {
@@ -311,6 +342,21 @@ resource "newrelic_fleet" "tags" {
   operating_system    = "LINUX"
   description         = "Test fleet with tags"
   tags                = ["environment:test", "team:platform"]
+}
+`, name)
+}
+
+func testAccNewRelicFleetConfigTraits(name string) string {
+	return fmt.Sprintf(`
+resource "newrelic_fleet" "traits" {
+  name                = "%s"
+  managed_entity_type = "KUBERNETESCLUSTER"
+  description         = "Test fleet with traits"
+
+  traits {
+    agent_control_mode = "CONFIG_AGENTS_ONLY"
+    products           = ["PIPELINE_CONTROL_GATEWAY"]
+  }
 }
 `, name)
 }

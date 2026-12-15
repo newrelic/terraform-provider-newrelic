@@ -68,6 +68,42 @@ func resourceNewRelicFleet() *schema.Resource {
 				ForceNew:    true,
 				Description: "The organization ID. If not provided, it will be auto-fetched from the account.",
 			},
+			"traits": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				Computed:    true,
+				ForceNew:    true,
+				MaxItems:    1,
+				Description: "Fixed properties of the fleet, set when the fleet is created. Changing them replaces the fleet.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"agent_control_mode": {
+							Type:     schema.TypeString,
+							Optional: true,
+							Computed: true,
+							ForceNew: true,
+							ValidateFunc: validation.StringInSlice([]string{
+								string(fleetcontrol.FleetControlFleetAgentControlModeTypes.FULL_MANAGEMENT),
+								string(fleetcontrol.FleetControlFleetAgentControlModeTypes.CONFIG_AGENTS_ONLY),
+							}, false),
+							Description: "How Agent Control manages agents. Allowed values: FULL_MANAGEMENT, CONFIG_AGENTS_ONLY.",
+						},
+						"products": {
+							Type:     schema.TypeSet,
+							Optional: true,
+							Computed: true,
+							ForceNew: true,
+							Elem: &schema.Schema{
+								Type: schema.TypeString,
+								ValidateFunc: validation.StringInSlice([]string{
+									string(fleetcontrol.FleetControlFleetProductTypes.PIPELINE_CONTROL_GATEWAY),
+								}, false),
+							},
+							Description: "The products the fleet is used by or with. Allowed values: PIPELINE_CONTROL_GATEWAY.",
+						},
+					},
+				},
+			},
 		},
 	}
 }
@@ -140,6 +176,8 @@ func resourceNewRelicFleetCreate(ctx context.Context, d *schema.ResourceData, me
 	if len(tags) > 0 {
 		createInput.Tags = tags
 	}
+
+	createInput.Traits = expandFleetTraits(d.Get("traits").([]interface{}))
 
 	// Create fleet
 	result, err := providerConfig.NewClient.FleetControl.FleetControlCreateFleetWithContext(ctx, createInput)
