@@ -141,18 +141,16 @@ Each page may contain any number of widget blocks. See [Widget Types](#dashboard
 
 ### Understanding the Dashboard Structure
 
-A `newrelic_one_dashboard` resource has a fixed three-level hierarchy. Understanding this structure helps you avoid common configuration errors such as widget drift and ordering issues.
+A `newrelic_one_dashboard` resource has a fixed three-level hierarchy. `page` and `variable` blocks are siblings at the top level of the resource — variables are **not** nested inside pages.
 
 ```hcl
 resource "newrelic_one_dashboard" "example" {
   # Level 1 — Dashboard
-  # Top-level attributes: name, permissions, account_id, description.
-  # Also contains variable blocks (dashboard-level template variables).
   name        = "My Dashboard"
   permissions = "public_read_only"
 
   variable {
-    # Dashboard-level template variables are defined here, at Level 1.
+    # Variables sit at Level 1, alongside page blocks.
     # They are referenced in widget NRQL queries as {{variableName}}.
     name  = "appName"
     type  = "nrql"
@@ -160,60 +158,53 @@ resource "newrelic_one_dashboard" "example" {
     # ...
   }
 
+  variable {
+    # Additional variables follow the same pattern.
+    name  = "env"
+    type  = "enum"
+    title = "Environment"
+    # ...
+  }
+
   page {
-    # Level 2 — Page
-    # Each page block is one tab of the dashboard.
-    # A dashboard must have at least one page.
-    # Pages are displayed in the order they appear in the configuration.
+    # Level 2 — Page (one tab of the dashboard)
     name = "Overview"
 
     widget_line {
-      # Level 3 — Widget
-      # Widget blocks live inside a page block.
-      # Each widget is positioned by row, column, width, and height.
-      # Widgets must be listed in row-then-column order to avoid drift.
+      # Level 3 — Widget (positioned by row, column, width, height)
       title  = "Transaction Duration"
       row    = 1
       column = 1
       width  = 12
       height = 4
-
-      nrql_query {
-        account_id = var.account_id
-        query      = "FROM Transaction SELECT average(duration) TIMESERIES"
-      }
+      # ...
     }
 
     widget_billboard {
       title  = "Error Rate"
-      row    = 5   # starts after the line widget above (row 1, height 4)
+      row    = 5  # starts after the line widget above (row 1, height 4)
       column = 1
       width  = 4
       height = 3
-
-      nrql_query {
-        account_id = var.account_id
-        query      = "FROM Transaction SELECT percentage(count(*), WHERE error IS true)"
-      }
-
-      critical = "5"
-      warning  = "2"
+      # ...
     }
+
+    # ... more widgets
   }
 
   page {
-    # A second page — adds another tab to the dashboard.
+    # Additional pages add more tabs.
     name = "Infrastructure"
-    # ... more widgets
+    # ...
   }
 }
 ```
 
-**Key rules for structuring a dashboard:**
+**Key rules:**
 
-- **Level 1 — Dashboard:** The `newrelic_one_dashboard` resource itself. Set the name, permissions, and any dashboard-level `variable` blocks here. Variables defined at this level are available to all widgets on all pages.
-- **Level 2 — Page:** Each `page` block creates one tab. A dashboard must have at least one `page`. Pages are rendered in the order they appear in your configuration.
-- **Level 3 — Widget:** Widget blocks (`widget_line`, `widget_billboard`, etc.) live inside a `page` block. Each widget is positioned using `row`, `column`, `width`, and `height`. **Widgets must be listed in ascending row-then-column order** within each page. Out-of-order widget blocks cause Terraform to detect spurious drift on every subsequent `plan` run, even when nothing has changed.
+- **Level 1 — Dashboard:** The resource itself. Set `name`, `permissions`, `account_id`, `description`, and all `variable` blocks here. Variables are scoped to the entire dashboard and available on all pages.
+- **Level 2 — Page:** Each `page` block creates one tab. A dashboard must have at least one `page`. Pages render in the order they appear in your configuration.
+- **Level 3 — Widget:** Widget blocks (`widget_line`, `widget_billboard`, etc.) live inside a `page` block. Each widget is positioned using `row`, `column`, `width`, and `height`. **Widgets must be listed in ascending row-then-column order** within each page — out-of-order blocks cause Terraform to detect spurious drift on every subsequent `plan` run.
 
 ---
 
@@ -243,14 +234,14 @@ The following attributes are available on every widget type (except [`widget_mar
 | `title` | string | Yes | — | The widget title displayed in the header bar. |
 | `row` | int | Yes | — | The starting row position of the widget (1-indexed). Widgets must be ordered by row then column to avoid drift on subsequent plans. |
 | `column` | int | Yes | — | The starting column position of the widget (1–12). |
-| `width` | int | No | `4` | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | `3` | The height of the widget in dashboard rows. Defaults to `3`. Minimum value is `1`. |
+| `width` | int | No | `4` | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | `3` | The height of the widget in dashboard rows. Minimum value is `1`. |
 | `nrql_query` | block | Yes* | — | One or more NRQL query blocks that power this widget. Not used by [`widget_markdown`](#widget_markdown-argument-reference). See [`nrql_query`](#nrql_query). |
 | `description` | string | No | — | A short description shown on the widget card. No default. |
 | `link` | string | No | — | A URL that the widget title links to when clicked. No default. |
 | `ignore_time_range` | bool | No | — | When `true`, this widget ignores the dashboard time picker and uses its own query time range. |
 | `facet_show_other_series` | bool | No | — | When `true`, shows an aggregated "Other" series in faceted results for values not in the top N. |
-| `legend_enabled` | bool | No | `true` | Controls whether the chart legend is shown below the widget. Defaults to `true`. |
+| `legend_enabled` | bool | No | `true` | Controls whether the chart legend is shown below the widget. |
 | `y_axis_left_min` | float | No | — | The minimum value displayed on the left Y-axis. No default. |
 | `y_axis_left_max` | float | No | — | The maximum value displayed on the left Y-axis. No default. |
 | `refresh_rate` | string | No | — | The auto-refresh interval for the widget (e.g. `"30"` seconds). No default. |
@@ -309,8 +300,8 @@ The [`widget_area`](#widget_area-argument-reference) block renders a stacked are
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -372,8 +363,8 @@ The [`widget_bar`](#widget_bar-argument-reference) block renders a horizontal or
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -424,8 +415,8 @@ The [`widget_billboard`](#widget_billboard-argument-reference) block renders a l
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -485,8 +476,8 @@ The [`widget_bullet`](#widget_bullet-argument-reference) block renders a bullet 
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `limit` | float | Yes | The target or goal value shown as the bullet chart's reference line. |
 | `description` | string | No | A short description shown on the widget card. |
@@ -535,8 +526,8 @@ The [`widget_funnel`](#widget_funnel-argument-reference) block renders a funnel 
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -582,8 +573,8 @@ The [`widget_heatmap`](#widget_heatmap-argument-reference) block renders a heatm
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -631,8 +622,8 @@ The [`widget_histogram`](#widget_histogram-argument-reference) block renders a h
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -678,8 +669,8 @@ The [`widget_json`](#widget_json-argument-reference) block renders the raw JSON 
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -725,8 +716,8 @@ The [`widget_line`](#widget_line-argument-reference) block renders a time-series
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -807,8 +798,8 @@ The [`widget_log_table`](#widget_log_table-argument-reference) block renders a s
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -854,8 +845,8 @@ The [`widget_markdown`](#widget_markdown-argument-reference) block renders stati
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `text` | string | Yes | The Markdown-formatted content to display. Replaces `nrql_query` for this widget type. |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -900,8 +891,8 @@ The [`widget_pie`](#widget_pie-argument-reference) block renders a pie or donut 
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -952,8 +943,8 @@ The [`widget_stacked_bar`](#widget_stacked_bar-argument-reference) block renders
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -1012,8 +1003,8 @@ The [`widget_table`](#widget_table-argument-reference) block renders a sortable 
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
@@ -1085,8 +1076,8 @@ The [`widget_treemap`](#widget_treemap-argument-reference) block renders a treem
 | `title` | string | Yes | The widget title displayed in the header bar. |
 | `row` | int | Yes | The starting row position of the widget (1-indexed). |
 | `column` | int | Yes | The starting column position of the widget (1–12). |
-| `width` | int | No | The width of the widget in dashboard columns (1–12). Defaults to `4`. |
-| `height` | int | No | The height of the widget in dashboard rows. Defaults to `3`. |
+| `width` | int | No | The width of the widget in dashboard columns (1–12). |
+| `height` | int | No | The height of the widget in dashboard rows. |
 | `nrql_query` | block | Yes | One or more NRQL query blocks that power this widget. See [`nrql_query`](#nrql_query). |
 | `description` | string | No | A short description shown on the widget card. |
 | `link` | string | No | A URL that the widget title links to when clicked. |
