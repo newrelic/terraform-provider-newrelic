@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	sdkschema "github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
 	"github.com/newrelic/terraform-provider-newrelic/v3/internal/lookup"
 )
@@ -129,6 +130,9 @@ func (p *frameworkProvider) Resources(_ context.Context) []func() resource.Resou
 	}
 }
 
+// sdkProviderSchema is the configuration schema of the SDK provider, built once.
+var sdkProviderSchema = sync.OnceValue(func() map[string]*sdkschema.Schema { return Provider().Schema })
+
 // frameworkProviderSettings holds the provider configuration after the environment fallbacks.
 type frameworkProviderSettings struct {
 	accountID          int
@@ -142,7 +146,7 @@ type frameworkProviderSettings struct {
 // declares them as DefaultFuncs on its schema, so those are called here and the environment
 // variable names stay in one place.
 func resolveFrameworkProviderSettings(m frameworkProviderModel) frameworkProviderSettings {
-	sdkSchema := Provider().Schema
+	sdkSchema := sdkProviderSchema()
 	sdkDefault := func(attribute string) interface{} {
 		if s, ok := sdkSchema[attribute]; ok && s.DefaultFunc != nil {
 			v, _ := s.DefaultFunc()
