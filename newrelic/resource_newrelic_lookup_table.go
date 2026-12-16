@@ -2,13 +2,7 @@ package newrelic
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"net/http"
-	"regexp"
-	"strconv"
-	"strings"
-	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -21,11 +15,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/newrelic/terraform-provider-newrelic/v3/internal/lookup"
-)
+	"github.com/newrelic/newrelic-client-go/v2/pkg/lookuptables"
 
-// lookupTableNamePattern is what the lookup tables service accepts as a table name.
-var lookupTableNamePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_:]{0,254}$`)
+	"github.com/newrelic/terraform-provider-newrelic/v3/internal/lookupcsv"
+)
 
 // lookupTableResource manages a table of the NRQL lookup tables service. It is the first resource
 // of this provider written with the Plugin Framework.
@@ -42,17 +35,6 @@ var (
 // NewLookupTableResource returns the newrelic_lookup_table resource.
 func NewLookupTableResource() resource.Resource {
 	return &lookupTableResource{}
-}
-
-type lookupTableModel struct {
-	ID          types.String   `tfsdk:"id"`
-	AccountID   types.Int64    `tfsdk:"account_id"`
-	Name        types.String   `tfsdk:"name"`
-	Description types.String   `tfsdk:"description"`
-	CSV         lookupCSVValue `tfsdk:"csv"`
-	GUID        types.String   `tfsdk:"guid"`
-	RowCount    types.Int64    `tfsdk:"row_count"`
-	UpdatedAt   types.String   `tfsdk:"updated_at"`
 }
 
 func (r *lookupTableResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -134,7 +116,7 @@ func (r *lookupTableResource) Configure(_ context.Context, req resource.Configur
 }
 
 // client returns the client of the lookup tables service, or reports why there is none.
-func (r *lookupTableResource) client(diags *diag.Diagnostics) *lookup.Client {
+func (r *lookupTableResource) client(diags *diag.Diagnostics) *lookuptables.LookupTables {
 	if r.data == nil {
 		diags.AddError("The provider is not configured", "The newrelic provider must be configured before newrelic_lookup_table can be used.")
 		return nil
@@ -170,16 +152,21 @@ func (r *lookupTableResource) Create(ctx context.Context, req resource.CreateReq
 	if client == nil || !ok {
 		return
 	}
-	table, err := lookup.Parse(plan.CSV.ValueString())
+	table, err := lookupcsv.Parse(plan.CSV.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddAttributeError(path.Root("csv"), "Invalid lookup table CSV", err.Error())
 		return
 	}
 
 	name := plan.Name.ValueString()
-	meta, err := client.Create(ctx, accountID, name, table, stringPointer(plan.Description))
+	// The canonical form of the table is what is uploaded, so the service stores exactly what
+	// the codec parsed.
+	created, err := client.CreateLookupTableWithContext(ctx, accountID, name, lookuptables.LookupTableInput{
+		CSV:         table.CSV(),
+		Description: stringPointer(plan.Description),
+	})
 	if err != nil {
-		if lookup.IsAlreadyExists(err) {
+		if lookuptables.IsAlreadyExists(err) {
 			resp.Diagnostics.AddError(
 				"The lookup table already exists",
 				fmt.Sprintf("Account %d already has a lookup table named %q. To manage it with Terraform, import it with `terraform import <address> %d:%s`, or choose another name.", accountID, name, accountID, name),
@@ -192,7 +179,7 @@ func (r *lookupTableResource) Create(ctx context.Context, req resource.CreateReq
 
 	plan.ID = types.StringValue(lookupTableID(accountID, name))
 	plan.AccountID = types.Int64Value(int64(accountID))
-	setLookupTableComputed(&plan, meta)
+	setLookupTableComputed(&plan, created)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -208,8 +195,8 @@ func (r *lookupTableResource) Read(ctx context.Context, req resource.ReadRequest
 	}
 	accountID, name := int(state.AccountID.ValueInt64()), state.Name.ValueString()
 
-	meta, err := client.GetMetadata(ctx, accountID, name)
-	if lookup.IsNotFound(err) {
+	table, err := client.GetLookupTableWithContext(ctx, accountID, name)
+	if lookuptables.IsNotFound(err) {
 		resp.State.RemoveResource(ctx)
 		return
 	}
@@ -217,8 +204,8 @@ func (r *lookupTableResource) Read(ctx context.Context, req resource.ReadRequest
 		resp.Diagnostics.AddError("Error reading the lookup table", describeLookupError(err))
 		return
 	}
-	csv, err := client.GetCSV(ctx, accountID, name)
-	if lookup.IsNotFound(err) {
+	csv, err := client.GetLookupTableCSVWithContext(ctx, accountID, name)
+	if lookuptables.IsNotFound(err) {
 		resp.State.RemoveResource(ctx)
 		return
 	}
@@ -232,8 +219,8 @@ func (r *lookupTableResource) Read(ctx context.Context, req resource.ReadRequest
 	// already in state when it holds the same table (see lookupCSVType), so only a real change of
 	// content shows up as a difference.
 	state.CSV = newLookupCSVValue(csv)
-	state.Description = types.StringPointerValue(meta.Description)
-	setLookupTableComputed(&state, meta)
+	state.Description = types.StringPointerValue(table.Description)
+	setLookupTableComputed(&state, table)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -250,15 +237,18 @@ func (r *lookupTableResource) Update(ctx context.Context, req resource.UpdateReq
 	}
 	// The account and the name cannot change in place, so they are the ones in state.
 	accountID, name := int(state.AccountID.ValueInt64()), state.Name.ValueString()
-	table, err := lookup.Parse(plan.CSV.ValueString())
+	table, err := lookupcsv.Parse(plan.CSV.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddAttributeError(path.Root("csv"), "Invalid lookup table CSV", err.Error())
 		return
 	}
 
-	meta, err := client.Replace(ctx, accountID, name, table, stringPointer(plan.Description))
+	updated, err := client.UpdateLookupTableWithContext(ctx, accountID, name, lookuptables.LookupTableInput{
+		CSV:         table.CSV(),
+		Description: stringPointer(plan.Description),
+	})
 	if err != nil {
-		if lookup.IsNotFound(err) {
+		if lookuptables.IsNotFound(err) {
 			resp.Diagnostics.AddError(
 				"The lookup table no longer exists",
 				fmt.Sprintf("Lookup table %q in account %d was deleted outside of Terraform. Run `terraform apply` again to create it.", name, accountID),
@@ -272,7 +262,7 @@ func (r *lookupTableResource) Update(ctx context.Context, req resource.UpdateReq
 
 	plan.ID = state.ID
 	plan.AccountID = state.AccountID
-	setLookupTableComputed(&plan, meta)
+	setLookupTableComputed(&plan, updated)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -286,8 +276,8 @@ func (r *lookupTableResource) Delete(ctx context.Context, req resource.DeleteReq
 	if client == nil {
 		return
 	}
-	err := client.Delete(ctx, int(state.AccountID.ValueInt64()), state.Name.ValueString())
-	if err != nil && !lookup.IsNotFound(err) {
+	_, err := client.DeleteLookupTableWithContext(ctx, int(state.AccountID.ValueInt64()), state.Name.ValueString())
+	if err != nil && !lookuptables.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting the lookup table", describeLookupError(err))
 	}
 }
@@ -306,100 +296,4 @@ func (r *lookupTableResource) ImportState(ctx context.Context, req resource.Impo
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), lookupTableID(accountID, name))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("account_id"), int64(accountID))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), name)...)
-}
-
-func lookupTableID(accountID int, name string) string {
-	return fmt.Sprintf("%d:%s", accountID, name)
-}
-
-func parseLookupTableID(id string, data *frameworkProviderData) (accountID int, name string, ok bool) {
-	if account, rest, found := strings.Cut(id, ":"); found {
-		if n, err := strconv.Atoi(account); err == nil && n > 0 && rest != "" {
-			return n, rest, true
-		}
-	}
-	// A bare name; a name never starts with a digit, so this cannot be a malformed `account_id:name`.
-	if lookupTableNamePattern.MatchString(id) && data != nil && data.AccountID != 0 {
-		return data.AccountID, id, true
-	}
-	return 0, "", false
-}
-
-func setLookupTableComputed(m *lookupTableModel, meta *lookup.Metadata) {
-	m.GUID = types.StringValue(meta.GUID)
-	m.RowCount = types.Int64Value(int64(meta.Rows))
-	m.UpdatedAt = types.StringValue(meta.UpdatedAt.UTC().Format(time.RFC3339))
-}
-
-// stringPointer returns nil for a null or unknown string. A nil description is left out of the
-// request, and the service then stores none.
-func stringPointer(v types.String) *string {
-	if v.IsNull() || v.IsUnknown() {
-		return nil
-	}
-	s := v.ValueString()
-	return &s
-}
-
-// describeLookupError turns an error of the lookup tables client into text for a diagnostic.
-func describeLookupError(err error) string {
-	var apiErr *lookup.APIError
-	if !errors.As(err, &apiErr) {
-		return err.Error()
-	}
-	switch apiErr.StatusCode {
-	case http.StatusUnauthorized:
-		return err.Error() + "\n\nLookup tables need a user API key (it starts with NRAK-), not a license key or an ingest key."
-	case http.StatusForbidden:
-		return err.Error() + "\n\nThe API key cannot access this account."
-	}
-	return err.Error()
-}
-
-// lookupCSVValidator checks at plan time what the service would reject at apply time.
-type lookupCSVValidator struct{}
-
-var _ validator.String = lookupCSVValidator{}
-
-func (lookupCSVValidator) Description(context.Context) string {
-	return "must be well-formed CSV with a header row, at least 2 columns and 1 data row, within the lookup tables limits"
-}
-
-func (v lookupCSVValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (lookupCSVValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-	if _, err := lookup.Parse(req.ConfigValue.ValueString()); err != nil {
-		// The CSV itself is left out of the message: it can be large, and it can hold data.
-		resp.Diagnostics.AddAttributeError(req.Path, "Invalid lookup table CSV", err.Error())
-	}
-}
-
-// lookupDescriptionValidator limits a description to what the service accepts. The service counts
-// UTF-16 code units, so the framework's own length validators, which count bytes or characters,
-// would accept descriptions it rejects and reject ones it accepts.
-type lookupDescriptionValidator struct{}
-
-var _ validator.String = lookupDescriptionValidator{}
-
-func (lookupDescriptionValidator) Description(context.Context) string {
-	return fmt.Sprintf("must be at most %d characters", lookup.MaxDescriptionLength)
-}
-
-func (v lookupDescriptionValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (lookupDescriptionValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-	if n := lookup.UTF16Len(req.ConfigValue.ValueString()); n > lookup.MaxDescriptionLength {
-		resp.Diagnostics.AddAttributeError(req.Path, "Description too long",
-			fmt.Sprintf("The description is %d characters long; the limit is %d. A character outside the Basic Multilingual Plane, such as an emoji, counts as two.", n, lookup.MaxDescriptionLength))
-	}
 }

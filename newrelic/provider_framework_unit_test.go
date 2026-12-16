@@ -4,11 +4,16 @@ package newrelic
 
 import (
 	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
+	"github.com/newrelic/newrelic-client-go/v2/pkg/lookuptables"
 )
 
 // TestMuxProviderServer builds the server Terraform talks to and checks what it exposes. Creating
@@ -162,70 +167,43 @@ func TestResolveFrameworkProviderSettings(t *testing.T) {
 }
 
 func TestNewLookupClientFromSettings(t *testing.T) {
-	t.Setenv(lookupAPIURLEnvVar, "")
+	t.Setenv("NEW_RELIC_NRQL_LOOKUP_BASE_URL", "")
 
 	if _, err := (frameworkProviderSettings{region: "US"}).newLookupClient("1.8.5"); err == nil {
 		t.Error("a missing API key should be reported")
 	}
-	for _, region := range []string{"US", "EU", "JP"} {
+	// Every region yields a client. A region without an endpoint fails when the client is used,
+	// so it affects only the resource.
+	for _, region := range []string{"US", "EU", "JP", "Staging", "GOV", "FEDRAMP"} {
 		if _, err := (frameworkProviderSettings{region: region, apiKey: "NRAK-x"}).newLookupClient("1.8.5"); err != nil {
 			t.Errorf("region %s: %v", region, err)
 		}
 	}
-	for _, region := range []string{"GOV", "Staging"} {
-		_, err := (frameworkProviderSettings{region: region, apiKey: "NRAK-x"}).newLookupClient("1.8.5")
-		if err == nil {
-			t.Errorf("region %s has no lookup tables endpoint and should be reported", region)
-		}
+
+	gov, err := (frameworkProviderSettings{region: "FEDRAMP", apiKey: "NRAK-x"}).newLookupClient("1.8.5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gov.GetLookupTable(1, "any"); !errors.Is(err, lookuptables.ErrNotAvailable) {
+		t.Errorf("FEDRAMP is GOV, which has no lookup tables endpoint; got %v", err)
 	}
 
-	t.Setenv(lookupAPIURLEnvVar, "https://lookup.example.test")
-	if _, err := (frameworkProviderSettings{region: "GOV", apiKey: "NRAK-x"}).newLookupClient("1.8.5"); err != nil {
-		t.Errorf("the endpoint override should make any region usable: %v", err)
+	// The endpoint can be given for any region, and the request carries the key and the user agent.
+	var gotKey, gotUserAgent, gotPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotKey, gotUserAgent, gotPath = r.Header.Get("Api-Key"), r.Header.Get("User-Agent"), r.URL.Path
+		_, _ = io.WriteString(w, `{"name":"any","accountId":1}`)
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("NEW_RELIC_NRQL_LOOKUP_BASE_URL", server.URL+"/v1")
+	client, err := (frameworkProviderSettings{region: "GOV", apiKey: "NRAK-x"}).newLookupClient("1.8.5")
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestParseLookupTableID(t *testing.T) {
-	data := &frameworkProviderData{AccountID: 77}
-	tests := []struct {
-		id          string
-		data        *frameworkProviderData
-		wantAccount int
-		wantName    string
-		wantOK      bool
-	}{
-		{"123:regions", data, 123, "regions", true},
-		{"123:with:colons_9", data, 123, "with:colons_9", true},
-		{"regions", data, 77, "regions", true},
-		{"Regions:with:colon", data, 77, "Regions:with:colon", true},
-		{"regions", nil, 0, "", false},
-		{"regions", &frameworkProviderData{}, 0, "", false},
-		{"123:", data, 0, "", false},
-		{":regions", data, 0, "", false},
-		{"0:regions", data, 0, "", false},
-		{"-5:regions", data, 0, "", false},
-		{"9starts_with_digit", data, 0, "", false},
-		{"", data, 0, "", false},
+	if _, err := client.GetLookupTable(1, "any"); err != nil {
+		t.Fatalf("the endpoint override should make any region usable: %v", err)
 	}
-	for _, tt := range tests {
-		account, name, ok := parseLookupTableID(tt.id, tt.data)
-		if account != tt.wantAccount || name != tt.wantName || ok != tt.wantOK {
-			t.Errorf("parseLookupTableID(%q) = %d, %q, %v; want %d, %q, %v", tt.id, account, name, ok, tt.wantAccount, tt.wantName, tt.wantOK)
-		}
-	}
-}
-
-func TestLookupTableNamePattern(t *testing.T) {
-	valid := []string{"a", "regions", "Mixed:Case_9", "abc", strings.Repeat("a", 255)}
-	invalid := []string{"", "9a", "_a", ":a", "with-hyphen", "with.dot", "with space", "café", strings.Repeat("a", 256)}
-	for _, name := range valid {
-		if !lookupTableNamePattern.MatchString(name) {
-			t.Errorf("%q should be a valid table name", name)
-		}
-	}
-	for _, name := range invalid {
-		if lookupTableNamePattern.MatchString(name) {
-			t.Errorf("%q should not be a valid table name", name)
-		}
+	if gotKey != "NRAK-x" || gotPath != "/v1/accounts/1/any" || !strings.Contains(gotUserAgent, "Terraform Plugin Framework") {
+		t.Errorf("key %q, path %q, user agent %q", gotKey, gotPath, gotUserAgent)
 	}
 }

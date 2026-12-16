@@ -96,7 +96,7 @@ Rewriting the file in another style is itself a change to `csv`, so the plan sho
 
 * An account holds at most 250 lookup tables, and only users with the core or full platform user type can create or edit them. The API key of the provider must be a user API key.
 
-* The lookup tables service has endpoints for the `US`, `EU` and `JP` regions. For any other region, or to use another endpoint, set the `NEW_RELIC_LOOKUP_API_URL` environment variable to the base URL of the service. Only this resource depends on that endpoint.
+* The lookup tables service has endpoints for the `US`, `EU` and `JP` regions, and one for `Staging`, which is for New Relic internal use. It has none for `GOV` or `FEDRAMP`, where this resource fails when it is used. To use another endpoint, set the `NEW_RELIC_NRQL_LOOKUP_BASE_URL` environment variable to the base URL of the service, including its `/v1` path. Only this resource depends on that endpoint.
 
 * A table can only be queried from the account that owns it.
 

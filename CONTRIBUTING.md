@@ -203,8 +203,12 @@ and sit beside the others. `newrelic_lookup_table` is the first one.
 * `TestMuxProviderServer` fails when the two halves cannot be served together.
 * Acceptance tests of a framework resource use `ProtoV5ProviderFactories: testAccProtoV5ProviderFactories`
   instead of `Providers`. Tests of SDK resources keep `Providers: testAccProviders`.
-* `newrelic/resource_newrelic_lookup_table_unit_test.go` shows how to test a framework resource
-  through the provider protocol, with no Terraform binary and no credentials.
+* A framework resource follows the file layout of the SDK resources: `resource_newrelic_<name>.go`
+  holds the schema and the CRUD methods, `structures_newrelic_<name>.go` the model and its
+  conversions, and `validators_newrelic_<name>.go` the validators.
+* `newrelic/helpers_lookup_table_unit_test.go` and `newrelic/resource_newrelic_lookup_table_unit_test.go`
+  show how to test a framework resource through the provider protocol, with no Terraform binary and
+  no credentials.
 
 ### Commit messages
 

@@ -1,22 +1,21 @@
 //go:build lookupdiff
 
-package lookup
+package lookupcsv
 
 import (
-	"bytes"
-	"context"
+	"errors"
 	"fmt"
-	"io"
 	"math/rand"
-	"mime/multipart"
-	"net/http"
-	"net/textproto"
 	"os"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/newrelic/newrelic-client-go/v2/pkg/config"
+	"github.com/newrelic/newrelic-client-go/v2/pkg/lookuptables"
+	"github.com/newrelic/newrelic-client-go/v2/pkg/region"
 )
 
 // TestLiveDifferential uploads randomized, deliberately hostile CSV files to the real lookup
@@ -28,7 +27,9 @@ import (
 // It is a manual verification tool, not part of CI:
 //
 //	NEW_RELIC_API_KEY=... NEW_RELIC_ACCOUNT_ID=... LOOKUP_DIFF_N=500 \
-//	  go test -tags lookupdiff ./internal/lookup -run TestLiveDifferential -v -timeout 30m
+//	  go test -tags lookupdiff ./internal/lookupcsv -run TestLiveDifferential -v -timeout 30m
+//
+// NEW_RELIC_REGION selects the region of the service, US by default.
 func TestLiveDifferential(t *testing.T) {
 	apiKey, account := os.Getenv("NEW_RELIC_API_KEY"), os.Getenv("NEW_RELIC_ACCOUNT_ID")
 	if apiKey == "" || account == "" {
@@ -49,45 +50,55 @@ func TestLiveDifferential(t *testing.T) {
 	t.Logf("seed %d, %d cases", seed, n)
 	r := rand.New(rand.NewSource(seed))
 
-	client, err := NewClient(Config{BaseURL: baseURLUS, APIKey: apiKey})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	name := fmt.Sprintf("tfdiff_%d", time.Now().Unix())
-	httpc := &http.Client{Timeout: time.Minute}
-	upload := func(method, raw string) (int, string) {
-		var body bytes.Buffer
-		w := multipart.NewWriter(&body)
-		h := make(textproto.MIMEHeader)
-		h.Set("Content-Disposition", `form-data; name="table"; filename="t.csv"`)
-		h.Set("Content-Type", "text/csv")
-		part, _ := w.CreatePart(h)
-		_, _ = io.WriteString(part, raw)
-		_ = w.Close()
-		req, _ := http.NewRequest(method, fmt.Sprintf("%s/v1/accounts/%d/%s", baseURLUS, accountID, name), &body)
-		req.Header.Set("Api-Key", apiKey)
-		req.Header.Set("Accept", "application/json")
-		req.Header.Set("Content-Type", w.FormDataContentType())
-		resp, err := httpc.Do(req)
+	cfg := config.New()
+	cfg.PersonalAPIKey = apiKey
+	cfg.LogLevel = "error"
+	if r := os.Getenv("NEW_RELIC_REGION"); r != "" {
+		name, err := region.Parse(r)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer resp.Body.Close()
-		b, _ := io.ReadAll(resp.Body)
-		return resp.StatusCode, string(b)
+		reg, err := region.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cfg.SetRegion(reg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	client := lookuptables.New(cfg)
+	name := fmt.Sprintf("tfdiff_%d", time.Now().Unix())
+	// upload stores raw as the table and returns the status of the response and its message.
+	create := true
+	upload := func(raw string) (int, string) {
+		input := lookuptables.LookupTableInput{CSV: raw}
+		var err error
+		if create {
+			_, err = client.CreateLookupTable(accountID, name, input)
+		} else {
+			_, err = client.UpdateLookupTable(accountID, name, input)
+		}
+		if err == nil {
+			return 200, ""
+		}
+		var apiErr *lookuptables.APIError
+		if !errors.As(err, &apiErr) {
+			t.Fatal(err)
+		}
+		return apiErr.StatusCode, apiErr.Message
 	}
 	// Seed the table so every case can be a PUT.
-	if code, body := upload(http.MethodPost, "a,b\n1,2\n"); code != 200 {
+	if code, body := upload("a,b\n1,2\n"); code != 200 {
 		t.Fatalf("could not create the scratch table: %d %s", code, body)
 	}
-	t.Cleanup(func() { _ = client.Delete(ctx, accountID, name) })
+	create = false
+	t.Cleanup(func() { _, _ = client.DeleteLookupTable(accountID, name) })
 
 	var onlyMine, onlyServer, contentDiffs, bothAccept, bothReject, strictByDesign int
 	for i := 0; i < n; i++ {
 		raw := randomRawCSV(r)
 		mine, myErr := Parse(raw)
-		code, body := upload(http.MethodPut, raw)
+		code, body := upload(raw)
 		serverOK := code == 200
 
 		// Some inputs the service accepts are rejected here on purpose, because the service cannot
@@ -111,7 +122,7 @@ func TestLiveDifferential(t *testing.T) {
 			onlyServer++
 			t.Errorf("case %d: the service accepts but this package rejects (%v)\n  csv %q", i, myErr, raw)
 		case myErr == nil && serverOK:
-			back, err := client.GetCSV(ctx, accountID, name)
+			back, err := client.GetLookupTableCSV(accountID, name)
 			if err != nil {
 				t.Fatalf("case %d: reading back: %v", i, err)
 			}
@@ -132,9 +143,9 @@ func TestLiveDifferential(t *testing.T) {
 				t.Errorf("case %d: Equivalent says the upload and its canonical form differ\n  sent %q", i, raw)
 			}
 			// What the provider actually uploads is the canonical form; it must be stored as is.
-			if code, body := upload(http.MethodPut, mine.CSV()); code != 200 {
+			if code, body := upload(mine.CSV()); code != 200 {
 				t.Errorf("case %d: the canonical form is rejected (%d %s)\n  canonical %q", i, code, body, mine.CSV())
-			} else if back2, err := client.GetCSV(ctx, accountID, name); err != nil {
+			} else if back2, err := client.GetLookupTableCSV(accountID, name); err != nil {
 				t.Fatalf("case %d: reading back the canonical form: %v", i, err)
 			} else if records2, err := Records(back2); err != nil || !reflect.DeepEqual(records2, want) {
 				contentDiffs++

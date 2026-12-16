@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 
-	"github.com/newrelic/terraform-provider-newrelic/v3/internal/lookup"
+	"github.com/newrelic/terraform-provider-newrelic/v3/internal/lookupcsv"
 )
 
 // Existing acceptance tests run the SDK provider directly. This one runs an SDK data source, an SDK
@@ -62,11 +62,11 @@ resource "newrelic_lookup_table" "framework" {
 						if err != nil {
 							return err
 						}
-						csv, err := client.GetCSV(context.Background(), testAccountID, tableName)
+						csv, err := client.GetLookupTableCSVWithContext(context.Background(), testAccountID, tableName)
 						if err != nil {
 							return err
 						}
-						table, err := lookup.Parse(csv)
+						table, err := lookupcsv.Parse(csv)
 						if err != nil || len(table.Rows) != 1 || table.Rows[0][0] != policyName+"_renamed" {
 							return fmt.Errorf("the table does not hold the renamed policy: %q (%v)", csv, err)
 						}

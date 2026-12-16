@@ -9,7 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
-	"github.com/newrelic/terraform-provider-newrelic/v3/internal/lookup"
+	"github.com/newrelic/terraform-provider-newrelic/v3/internal/lookupcsv"
 )
 
 // lookupCSVType is the type of the csv attribute of newrelic_lookup_table. It is a string whose
@@ -97,5 +97,5 @@ func (v lookupCSVValue) StringSemanticEquals(_ context.Context, newValuable base
 		)
 		return false, diags
 	}
-	return lookup.Equivalent(v.ValueString(), newValue.ValueString()), diags
+	return lookupcsv.Equivalent(v.ValueString(), newValue.ValueString()), diags
 }
