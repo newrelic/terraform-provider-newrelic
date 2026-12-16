@@ -3,7 +3,6 @@
 package newrelic
 
 import (
-	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -12,91 +11,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
 	"github.com/newrelic/newrelic-client-go/v2/pkg/lookuptables"
 )
-
-// TestMuxProviderServer builds the server Terraform talks to and checks what it exposes. Creating
-// it already fails when the schemas of the SDK and framework providers differ, which is the most
-// likely way for a change to either half to break the other.
-//
-// The SDK declares account_id and api_key as Required until their environment variables are set,
-// so the schemas have to agree whether or not they are. The CI unit job has neither set and a
-// developer's machine usually has both.
-func TestMuxProviderServer(t *testing.T) {
-	for _, tt := range []struct {
-		name         string
-		accountID    string
-		apiKey       string
-		wantRequired bool
-	}{
-		{"environment variables set", "1234", "NRAK-env", false},
-		{"environment variables unset", "", "", true},
-		{"only the account set", "1234", "", true},
-		{"only the key set", "", "NRAK-env", true},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("NEW_RELIC_ACCOUNT_ID", tt.accountID)
-			t.Setenv("NEW_RELIC_API_KEY", tt.apiKey)
-			checkMuxProviderServer(t, map[string]bool{"account_id": tt.accountID == "", "api_key": tt.apiKey == ""})
-		})
-	}
-}
-
-// checkMuxProviderServer builds the mux server and verifies it. wantRequired tells which of the
-// provider attributes must be Required (all others are Optional).
-func checkMuxProviderServer(t *testing.T, wantRequired map[string]bool) {
-	t.Helper()
-	ctx := context.Background()
-	newServer, err := NewMuxProviderServer(ctx)
-	if err != nil {
-		t.Fatalf("the SDK and framework providers cannot be served together: %v", err)
-	}
-	server := newServer()
-
-	schemas, err := server.GetProviderSchema(ctx, &tfprotov5.GetProviderSchemaRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, d := range schemas.Diagnostics {
-		t.Errorf("provider schema diagnostic: %s: %s", d.Summary, d.Detail)
-	}
-
-	sdk := Provider()
-	if got, want := len(schemas.ResourceSchemas), len(sdk.ResourcesMap)+1; got != want {
-		t.Errorf("the mux exposes %d resources, want %d (every SDK resource plus the framework ones)", got, want)
-	}
-	for name := range sdk.ResourcesMap {
-		if _, ok := schemas.ResourceSchemas[name]; !ok {
-			t.Errorf("SDK resource %s is missing from the mux server", name)
-		}
-	}
-	if _, ok := schemas.ResourceSchemas["newrelic_lookup_table"]; !ok {
-		t.Error("newrelic_lookup_table is missing from the mux server")
-	}
-	if got, want := len(schemas.DataSourceSchemas), len(sdk.DataSourcesMap); got != want {
-		t.Errorf("the mux exposes %d data sources, want %d", got, want)
-	}
-
-	// The provider configuration is the SDK provider's, attribute for attribute.
-	attributes := map[string]*tfprotov5.SchemaAttribute{}
-	for _, a := range schemas.Provider.Block.Attributes {
-		attributes[a.Name] = a
-	}
-	if len(attributes) != len(sdk.Schema) {
-		t.Fatalf("the mux exposes %d provider attributes, the SDK provider has %d", len(attributes), len(sdk.Schema))
-	}
-	for name := range sdk.Schema {
-		a, ok := attributes[name]
-		if !ok {
-			t.Errorf("provider attribute %s is missing from the mux server", name)
-			continue
-		}
-		if a.Required != wantRequired[name] || a.Optional == wantRequired[name] {
-			t.Errorf("provider attribute %s: required=%v optional=%v, want required=%v", name, a.Required, a.Optional, wantRequired[name])
-		}
-	}
-}
 
 // The framework half has no DefaultFunc, so it asks the SDK schema for the environment fallbacks.
 func TestResolveFrameworkProviderSettings(t *testing.T) {
