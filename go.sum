@@ -180,6 +180,8 @@ github.com/newrelic/newrelic-client-go/v2 v2.102.1-0.20261214103147-eda8682c4f8f
 github.com/newrelic/newrelic-client-go/v2 v2.102.1-0.20261214103147-eda8682c4f8f/go.mod h1:Eg/ySjt5TtovB0qp/loC8Bj+rIbBhZWNJcuFeC0jnyQ=
 github.com/newrelic/newrelic-client-go/v2 v2.102.1 h1:YFH2vOnfsQERcH2W1u7KanhcW8sJrUT97Wxu9kX0/8o=
 github.com/newrelic/newrelic-client-go/v2 v2.102.1/go.mod h1:Eg/ySjt5TtovB0qp/loC8Bj+rIbBhZWNJcuFeC0jnyQ=
+github.com/newrelic/newrelic-client-go/v2 v2.102.2-0.20261216050837-fa92a131faae h1:pQZbodYL288sqRpdnq2fqKZJRXFzyZzyqzUDTGB8hvc=
+github.com/newrelic/newrelic-client-go/v2 v2.102.2-0.20261216050837-fa92a131faae/go.mod h1:Eg/ySjt5TtovB0qp/loC8Bj+rIbBhZWNJcuFeC0jnyQ=
 github.com/newrelic/newrelic-client-go/v2 v2.102.2 h1:LL3ExGe8HeuVhjNyAr0qGTW1S5kghNwSKKy7ZW8XLQU=
 github.com/newrelic/newrelic-client-go/v2 v2.102.2/go.mod h1:Eg/ySjt5TtovB0qp/loC8Bj+rIbBhZWNJcuFeC0jnyQ=
 github.com/niemeyer/pretty v0.0.0-20200227124842-a10e7caefd8e/go.mod h1:zD1mROLANZcx1PVRCS0qkT7pwLkGfwJo4zjcN/Tysno=

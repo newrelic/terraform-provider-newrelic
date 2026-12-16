@@ -499,10 +499,10 @@ func dashboardWidgetChartStylesLineWidthsSchema() *schema.Schema {
 		Elem: &schema.Resource{
 			Schema: map[string]*schema.Schema{
 				"line_width": {
-					Type:         schema.TypeInt,
+					Type:         schema.TypeFloat,
 					Optional:     true,
-					Description:  "Global line width for all series. Accepted values are 1, 2, 3, 4.",
-					ValidateFunc: validation.IntBetween(1, 4),
+					Description:  "Global line width for all series. Accepted range: 1.0–2.5 (step 0.01). Default: 2.25.",
+					ValidateFunc: validation.FloatBetween(1.0, 2.5),
 				},
 				"series_overrides": {
 					Type:     schema.TypeList,
@@ -515,10 +515,10 @@ func dashboardWidgetChartStylesLineWidthsSchema() *schema.Schema {
 								Description: "Series name to override.",
 							},
 							"line_width": {
-								Type:         schema.TypeInt,
+								Type:         schema.TypeFloat,
 								Optional:     true,
-								Description:  "Line width for this series. Accepted values are 1, 2, 3, 4.",
-								ValidateFunc: validation.IntBetween(1, 4),
+								Description:  "Line width for this series. Accepted range: 1.0–2.5 (step 0.01). Default: 2.25.",
+								ValidateFunc: validation.FloatBetween(1.0, 2.5),
 							},
 						},
 					},

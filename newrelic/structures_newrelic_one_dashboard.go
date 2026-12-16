@@ -1197,7 +1197,7 @@ func expandChartStylesLineWidths(m map[string]interface{}) *dashboards.Dashboard
 	lwMap := lwList[0].(map[string]interface{})
 	lw := &dashboards.DashboardWidgetChartStylesLineWidths{}
 	if v, ok := lwMap["line_width"]; ok {
-		lw.LineWidth = v.(int)
+		lw.LineWidth = v.(float64)
 	}
 	if s, ok := lwMap["series_overrides"]; ok {
 		for _, so := range s.([]interface{}) {
@@ -1210,7 +1210,7 @@ func expandChartStylesLineWidths(m map[string]interface{}) *dashboards.Dashboard
 				override.SeriesName = v.(string)
 			}
 			if v, ok := som["line_width"]; ok {
-				override.LineWidth = v.(int)
+				override.LineWidth = v.(float64)
 			}
 			lw.SeriesOverrides = append(lw.SeriesOverrides, override)
 		}
