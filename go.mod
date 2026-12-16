@@ -7,7 +7,7 @@ require (
 	github.com/hashicorp/terraform-plugin-sdk/v2 v2.26.1
 	github.com/mitchellh/go-homedir v1.1.0
 	github.com/newrelic/go-agent/v3 v3.45.0
-	github.com/newrelic/newrelic-client-go/v2 v2.102.3-0.20261216080826-6f868a616a3f
+	github.com/newrelic/newrelic-client-go/v2 v2.102.4
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/exp v0.0.0-20240325151524-a685a6edb6d8
 	gopkg.in/yaml.v3 v3.0.1
