@@ -1121,12 +1121,12 @@ widget_treemap {
 
 This section documents all nested blocks that can appear inside widget or page blocks. Each subsection is collapsible — click a block name to expand its full attribute reference.
 
+<details>
+<summary><i>nrql_query</i></summary>
+
 <a id="nrql_query"></a>
 
 ### nrql\_query: Nested Attribute Reference
-
-<details>
-<summary><i>nrql_query</i></summary>
 
 Defines a NRQL query for a widget. Most widgets accept multiple `nrql_query` blocks. For an introduction to NRQL, see the [NRQL documentation](https://docs.newrelic.com/docs/query-your-data/nrql-new-relic-query-language/get-started/introduction-nrql-new-relics-query-language/).
 
@@ -1141,12 +1141,12 @@ The `account_id` field accepts either a single account ID (`"1234567"`) or a JSO
 
 ---
 
+<details>
+<summary><i>tooltip</i></summary>
+
 <a id="tooltip"></a>
 
 ### tooltip: Nested Attribute Reference
-
-<details>
-<summary><i>tooltip</i></summary>
 
 Controls how data point tooltips appear when hovering over the chart.
 
@@ -1160,12 +1160,12 @@ Supported by: [`widget_area`](#widget_area-argument-reference), [`widget_line`](
 
 ---
 
+<details>
+<summary><i>chart_types</i></summary>
+
 <a id="chart_types"></a>
 
 ### chart\_types: Nested Attribute Reference
-
-<details>
-<summary><i>chart_types</i></summary>
 
 Overrides the chart type for individual series in a combo chart, allowing you to mix line and area series within the same widget.
 
@@ -1179,12 +1179,12 @@ Supported by: [`widget_area`](#widget_area-argument-reference), [`widget_line`](
 
 ---
 
+<details>
+<summary><i>chart_styles</i></summary>
+
 <a id="chart_styles"></a>
 
 ### chart\_styles: Nested Attribute Reference
-
-<details>
-<summary><i>chart_styles</i></summary>
 
 Controls the visual appearance of chart lines, points, and fills. The sub-attributes available depend on the widget type — not all widgets support all options.
 
@@ -1199,12 +1199,12 @@ Controls the visual appearance of chart lines, points, and fills. The sub-attrib
 
 ---
 
+<details>
+<summary><i>colors</i></summary>
+
 <a id="colors"></a>
 
 ### colors: Nested Attribute Reference
-
-<details>
-<summary><i>colors</i></summary>
 
 Controls the colors used for chart series. You can set a default color, choose a named palette, or override colors for individual series.
 
@@ -1218,12 +1218,12 @@ Controls the colors used for chart series. You can set a default color, choose a
 
 ---
 
+<details>
+<summary><i>colors (treemap)</i></summary>
+
 <a id="colors-treemap"></a>
 
 ### colors (treemap): Nested Attribute Reference
-
-<details>
-<summary><i>colors (treemap)</i></summary>
 
 The [`widget_treemap`](#widget_treemap-argument-reference) `colors` block includes an additional attribute not available on other widget types.
 
@@ -1238,12 +1238,12 @@ The [`widget_treemap`](#widget_treemap-argument-reference) `colors` block includ
 
 ---
 
+<details>
+<summary><i>null_values</i></summary>
+
 <a id="null_values"></a>
 
 ### null\_values: Nested Attribute Reference
-
-<details>
-<summary><i>null_values</i></summary>
 
 Controls how null data points are rendered in the chart (for example, as gaps, zeros, or connected lines).
 
@@ -1256,12 +1256,12 @@ Controls how null data points are rendered in the chart (for example, as gaps, z
 
 ---
 
+<details>
+<summary><i>units</i></summary>
+
 <a id="units"></a>
 
 ### units: Nested Attribute Reference
-
-<details>
-<summary><i>units</i></summary>
 
 Attaches unit labels to chart series, displayed in tooltips and axis labels.
 
@@ -1274,12 +1274,12 @@ Attaches unit labels to chart series, displayed in tooltips and axis labels.
 
 ---
 
+<details>
+<summary><i>data_format</i></summary>
+
 <a id="data_format"></a>
 
 ### data\_format: Nested Attribute Reference
-
-<details>
-<summary><i>data_format</i></summary>
 
 Applies formatting rules to table columns or chart series, controlling how numeric values are displayed.
 
@@ -1294,12 +1294,12 @@ Applies formatting rules to table columns or chart series, controlling how numer
 
 ---
 
+<details>
+<summary><i>initial_sorting</i></summary>
+
 <a id="initial_sorting"></a>
 
 ### initial\_sorting: Nested Attribute Reference
-
-<details>
-<summary><i>initial_sorting</i></summary>
 
 Sets the default sort column and direction for table widgets when the dashboard first loads.
 
@@ -1312,12 +1312,12 @@ Sets the default sort column and direction for table widgets when the dashboard 
 
 ---
 
+<details>
+<summary><i>hidden_columns</i></summary>
+
 <a id="hidden_columns"></a>
 
 ### hidden\_columns: Nested Attribute Reference
-
-<details>
-<summary><i>hidden_columns</i></summary>
 
 Hides specific columns in a [`widget_table`](#widget_table-argument-reference), preventing them from being displayed to users while still allowing them to be used in threshold rules.
 
@@ -1331,12 +1331,12 @@ Supported by: [`widget_table`](#widget_table-argument-reference) only.
 
 ---
 
+<details>
+<summary><i>billboard_settings</i></summary>
+
 <a id="billboard_settings"></a>
 
 ### billboard\_settings: Nested Attribute Reference
-
-<details>
-<summary><i>billboard_settings</i></summary>
 
 Controls the display layout and optional link configuration of a [`widget_billboard`](#widget_billboard-argument-reference).
 
@@ -1369,12 +1369,12 @@ Supported by: [`widget_billboard`](#widget_billboard-argument-reference) only.
 
 ---
 
+<details>
+<summary><i>threshold (line)</i></summary>
+
 <a id="threshold-line"></a>
 
 ### threshold (line): Nested Attribute Reference
-
-<details>
-<summary><i>threshold (line)</i></summary>
 
 Adds a visual threshold band to a [`widget_line`](#widget_line-argument-reference) chart, highlighting value ranges with color coding.
 
@@ -1391,12 +1391,12 @@ Supported by: [`widget_line`](#widget_line-argument-reference) only.
 
 ---
 
+<details>
+<summary><i>threshold (table)</i></summary>
+
 <a id="threshold-table"></a>
 
 ### threshold (table): Nested Attribute Reference
-
-<details>
-<summary><i>threshold (table)</i></summary>
 
 Applies color coding to a specific column in a [`widget_table`](#widget_table-argument-reference) based on value ranges.
 
@@ -1413,12 +1413,12 @@ Supported by: [`widget_table`](#widget_table-argument-reference) only.
 
 ---
 
+<details>
+<summary><i>y_axis_right</i></summary>
+
 <a id="y_axis_right"></a>
 
 ### y\_axis\_right: Nested Attribute Reference
-
-<details>
-<summary><i>y_axis_right</i></summary>
 
 Configures a secondary Y-axis on the right side of a [`widget_line`](#widget_line-argument-reference) chart, useful for plotting series with different units or value ranges on the same chart.
 
@@ -1436,12 +1436,12 @@ Supported by: [`widget_line`](#widget_line-argument-reference) only.
 
 ---
 
+<details>
+<summary><i>formulas</i></summary>
+
 <a id="formulas"></a>
 
 ### formulas: Nested Attribute Reference
-
-<details>
-<summary><i>formulas</i></summary>
 
 The `formulas` block defines an arithmetic expression that combines two or more data series from the widget's NRQL queries. Each query must use an `AS` alias, and the formula references those aliases by name.
 
