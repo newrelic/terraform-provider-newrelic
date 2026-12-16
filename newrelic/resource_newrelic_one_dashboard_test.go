@@ -2841,6 +2841,8 @@ resource "newrelic_one_dashboard" "bar" {
 
         line_widths {
           line_width = 1.5
+          # series_overrides is accepted by the API but not yet surfaced in the
+          # New Relic UI (Phase 1 only exposes the global line_width).
           series_overrides {
             series_name = "series1"
             line_width  = 2.25
@@ -2848,6 +2850,8 @@ resource "newrelic_one_dashboard" "bar" {
         }
 
         point_types {
+          # point_type (global) is accepted by the API but not yet surfaced in
+          # the New Relic UI (Phase 1 only exposes per-series overrides).
           point_type = "circle"
           series_overrides {
             series_name = "series1"
