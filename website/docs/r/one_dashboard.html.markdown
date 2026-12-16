@@ -1586,8 +1586,7 @@ Some attributes and features were introduced in specific provider versions. If y
 | `tooltip` | v3.64.0 |
 | `billboard_settings` | v3.70.3 |
 | `chart_styles.gradient`, `chart_styles.line_interpolation` | v3.81.0 |
-| `description`, `link`, `y_axis_left_scale`, `hidden_columns`, `chart_types`, `chart_styles.line_widths`, `chart_styles.point_types`, `colors.color_palette`, `colors.group_color_mode`, `widget_treemap` | v3.103.0 |
-| `legend_position` | v3.105.0 |
+| `description`, `link`, `y_axis_left_scale`, `hidden_columns`, `chart_types`, `chart_styles.line_widths`, `chart_styles.point_types`, `colors.color_palette`, `colors.group_color_mode`, `widget_treemap`, `legend_position` | v3.104.2 |
 
 ---
 
