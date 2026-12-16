@@ -371,6 +371,12 @@ func dashboardWidgetSchemaBase() map[string]*schema.Schema {
 			Optional: true,
 			Default:  true,
 		},
+		"legend_position": {
+			Type:        schema.TypeString,
+			Optional:    true,
+			Description: "Position of the legend. Valid values: 'bottom', 'left', 'right'.",
+			ValidateFunc: validation.StringInSlice([]string{"bottom", "left", "right"}, false),
+		},
 		"y_axis_left_min": {
 			Type:     schema.TypeFloat,
 			Optional: true,
