@@ -542,9 +542,9 @@ func dashboardWidgetChartStylesPointTypesSchema() *schema.Schema {
 				"point_type": {
 					Type:        schema.TypeString,
 					Optional:    true,
-					Description: "Global point type for all series. Accepted values are 'circle', 'square', 'triangle', 'diamond'.",
+					Description: "Global point type for all series. Accepted values are 'none', 'circle', 'square', 'triangle', 'diamond'.",
 					ValidateFunc: validation.StringInSlice([]string{
-						"circle", "square", "triangle", "diamond",
+						"none", "circle", "square", "triangle", "diamond",
 					}, false),
 				},
 				"series_overrides": {
@@ -560,9 +560,9 @@ func dashboardWidgetChartStylesPointTypesSchema() *schema.Schema {
 							"point_type": {
 								Type:        schema.TypeString,
 								Optional:    true,
-								Description: "Point type for this series. Accepted values are 'circle', 'square', 'triangle', 'diamond'.",
+								Description: "Point type for this series. Accepted values are 'none', 'circle', 'square', 'triangle', 'diamond'.",
 								ValidateFunc: validation.StringInSlice([]string{
-									"circle", "square", "triangle", "diamond",
+									"none", "circle", "square", "triangle", "diamond",
 								}, false),
 							},
 						},
