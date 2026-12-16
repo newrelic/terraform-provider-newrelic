@@ -371,6 +371,12 @@ func dashboardWidgetSchemaBase() map[string]*schema.Schema {
 			Optional: true,
 			Default:  true,
 		},
+		"legend_position": {
+			Type:         schema.TypeString,
+			Optional:     true,
+			Description:  "Position of the legend. Valid values: 'bottom', 'left', 'right'.",
+			ValidateFunc: validation.StringInSlice([]string{"bottom", "left", "right"}, false),
+		},
 		"y_axis_left_min": {
 			Type:     schema.TypeFloat,
 			Optional: true,
@@ -499,10 +505,10 @@ func dashboardWidgetChartStylesLineWidthsSchema() *schema.Schema {
 		Elem: &schema.Resource{
 			Schema: map[string]*schema.Schema{
 				"line_width": {
-					Type:         schema.TypeInt,
+					Type:         schema.TypeFloat,
 					Optional:     true,
-					Description:  "Global line width for all series. Accepted values are 1, 2, 3, 4.",
-					ValidateFunc: validation.IntBetween(1, 4),
+					Description:  "Global line width for all series. Accepted range: 1.0–2.5 (step 0.01). Default: 2.25.",
+					ValidateFunc: validation.FloatBetween(1.0, 2.5),
 				},
 				"series_overrides": {
 					Type:     schema.TypeList,
@@ -515,10 +521,10 @@ func dashboardWidgetChartStylesLineWidthsSchema() *schema.Schema {
 								Description: "Series name to override.",
 							},
 							"line_width": {
-								Type:         schema.TypeInt,
+								Type:         schema.TypeFloat,
 								Optional:     true,
-								Description:  "Line width for this series. Accepted values are 1, 2, 3, 4.",
-								ValidateFunc: validation.IntBetween(1, 4),
+								Description:  "Line width for this series. Accepted range: 1.0–2.5 (step 0.01). Default: 2.25.",
+								ValidateFunc: validation.FloatBetween(1.0, 2.5),
 							},
 						},
 					},
@@ -542,9 +548,9 @@ func dashboardWidgetChartStylesPointTypesSchema() *schema.Schema {
 				"point_type": {
 					Type:        schema.TypeString,
 					Optional:    true,
-					Description: "Global point type for all series. Accepted values are 'none', 'circle', 'square', 'diamond'.",
+					Description: "Global point type for all series. Accepted values are 'none', 'circle', 'square', 'triangle', 'diamond'.",
 					ValidateFunc: validation.StringInSlice([]string{
-						"none", "circle", "square", "diamond",
+						"none", "circle", "square", "triangle", "diamond",
 					}, false),
 				},
 				"series_overrides": {
@@ -560,9 +566,9 @@ func dashboardWidgetChartStylesPointTypesSchema() *schema.Schema {
 							"point_type": {
 								Type:        schema.TypeString,
 								Optional:    true,
-								Description: "Point type for this series. Accepted values are 'none', 'circle', 'square', 'diamond'.",
+								Description: "Point type for this series. Accepted values are 'none', 'circle', 'square', 'triangle', 'diamond'.",
 								ValidateFunc: validation.StringInSlice([]string{
-									"none", "circle", "square", "diamond",
+									"none", "circle", "square", "triangle", "diamond",
 								}, false),
 							},
 						},

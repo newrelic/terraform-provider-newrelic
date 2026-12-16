@@ -1348,7 +1348,7 @@ func testAccCheckNewRelicOneDashboardConfig_PageFullChanged(pageName string, acc
           enabled = true
         }
         line_widths {
-          line_width = 3
+          line_width = 1.75
         }
         point_types {
           point_type = "circle"
@@ -1653,7 +1653,7 @@ resource "newrelic_one_dashboard" "tooltip_test" {
           enabled = false
         }
         line_widths {
-          line_width = 2
+          line_width = 2.0
         }
         point_types {
           point_type = "square"
@@ -2579,12 +2579,12 @@ func TestAccNewRelicOneDashboard_LineWidthsAndPointTypes(t *testing.T) {
 				Config: testAccCheckNewRelicOneDashboardConfig_LineWidthsAndPointTypes(rName, strconv.Itoa(testAccountID)),
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckNewRelicOneDashboardExists("newrelic_one_dashboard.bar", 0),
-					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.line_widths.0.line_width", "2"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.line_widths.0.line_width", "1.5"),
 					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.line_widths.0.series_overrides.0.series_name", "series1"),
-					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.line_widths.0.series_overrides.0.line_width", "4"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.line_widths.0.series_overrides.0.line_width", "2.25"),
 					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.point_type", "circle"),
 					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.series_overrides.0.series_name", "series1"),
-					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.series_overrides.0.point_type", "square"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.series_overrides.0.point_type", "triangle"),
 				),
 			},
 			{
@@ -2840,18 +2840,22 @@ resource "newrelic_one_dashboard" "bar" {
         line_interpolation = "linear"
 
         line_widths {
-          line_width = 2
+          line_width = 1.5
+          # series_overrides is accepted by the API but not yet surfaced in the
+          # New Relic UI (Phase 1 only exposes the global line_width).
           series_overrides {
             series_name = "series1"
-            line_width  = 4
+            line_width  = 2.25
           }
         }
 
         point_types {
+          # point_type (global) is accepted by the API but not yet surfaced in
+          # the New Relic UI (Phase 1 only exposes per-series overrides).
           point_type = "circle"
           series_overrides {
             series_name = "series1"
-            point_type  = "square"
+            point_type  = "triangle"
           }
         }
       }
