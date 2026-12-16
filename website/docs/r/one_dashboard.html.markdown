@@ -1193,7 +1193,7 @@ Controls the visual appearance of chart lines, points, and fills. The sub-attrib
 | `line_interpolation` | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference), [`widget_billboard`](#widget_billboard-argument-reference), [`widget_pie`](#widget_pie-argument-reference), [`widget_histogram`](#widget_histogram-argument-reference) | string | Sets the curve style for line charts. Valid values: `linear`, `smooth`, `stepBefore`, `stepAfter`. |
 | `gradient` | All except [`widget_treemap`](#widget_treemap-argument-reference) (which has no `chart_styles`) | block | Enables gradient fill. The `enabled` (bool, required) sub-attribute controls whether the gradient is applied. |
 | `line_widths` | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference) | block | Sets the global line width and optional per-series overrides. Sub-attributes: `line_width` (float 1.0–2.5, step 0.01, default 2.25), `series_overrides` (list of `series_name`, `line_width`). |
-| `point_types` | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference) | block | Sets the global point marker shape and optional per-series overrides. Sub-attributes: `point_type` (string: `none`, `circle`, `square`, `diamond`), `series_overrides` (list of `series_name`, `point_type`). |
+| `point_types` | [`widget_line`](#widget_line-argument-reference), [`widget_area`](#widget_area-argument-reference) | block | Sets the global point marker shape and optional per-series overrides. Sub-attributes: `point_type` (string: `circle`, `square`, `triangle`, `diamond`), `series_overrides` (list of `series_name`, `point_type`). |
 
 </details>
 

@@ -2584,7 +2584,7 @@ func TestAccNewRelicOneDashboard_LineWidthsAndPointTypes(t *testing.T) {
 					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.line_widths.0.series_overrides.0.line_width", "2.25"),
 					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.point_type", "circle"),
 					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.series_overrides.0.series_name", "series1"),
-					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.series_overrides.0.point_type", "square"),
+					resource.TestCheckResourceAttr("newrelic_one_dashboard.bar", "page.0.widget_line.0.chart_styles.0.point_types.0.series_overrides.0.point_type", "triangle"),
 				),
 			},
 			{
@@ -2851,7 +2851,7 @@ resource "newrelic_one_dashboard" "bar" {
           point_type = "circle"
           series_overrides {
             series_name = "series1"
-            point_type  = "square"
+            point_type  = "triangle"
           }
         }
       }
