@@ -44,7 +44,12 @@ func TestAccNewRelicPipelineCloudRule_Basic(t *testing.T) {
 		Steps: []resource.TestStep{
 			// Test: Create
 			{
-				Config: testAccPipelineCloudRuleConfig(ruleName, ruleDescription, ruleNRQL),
+				Config: testAccPipelineCloudRuleConfigWithTags(ruleName, ruleDescription, ruleNRQL, `
+  tags {
+    key    = "team"
+    values = ["platform", "logs"]
+  }
+`),
 				Check: resource.ComposeTestCheckFunc(
 					// Check if the resource exists in New Relic via API
 					testAccCheckNewRelicPipelineCloudRuleExists(resourceName),
@@ -53,11 +58,22 @@ func TestAccNewRelicPipelineCloudRule_Basic(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "description", ruleDescription),
 					resource.TestCheckResourceAttr(resourceName, "nrql", ruleNRQL),
 					resource.TestCheckResourceAttrSet(resourceName, "account_id"),
+					resource.TestCheckResourceAttr(resourceName, "tags.#", "1"),
+					resource.TestCheckTypeSetElemNestedAttrs(resourceName, "tags.*", map[string]string{"key": "team", "values.#": "2"}),
 				),
 			},
 			// Test: Update
 			{
-				Config: testAccPipelineCloudRuleConfig(ruleNameUpdated, ruleDescriptionUpdated, ruleNRQLUpdated),
+				Config: testAccPipelineCloudRuleConfigWithTags(ruleNameUpdated, ruleDescriptionUpdated, ruleNRQLUpdated, `
+  tags {
+    key    = "team"
+    values = ["platform"]
+  }
+  tags {
+    key    = "env"
+    values = ["dev"]
+  }
+`),
 				Check: resource.ComposeTestCheckFunc(
 					// Check if the resource exists in New Relic via API
 					testAccCheckNewRelicPipelineCloudRuleExists(resourceName),
@@ -66,6 +82,7 @@ func TestAccNewRelicPipelineCloudRule_Basic(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "description", ruleDescriptionUpdated),
 					resource.TestCheckResourceAttr(resourceName, "nrql", ruleNRQLUpdated),
 					resource.TestCheckResourceAttrSet(resourceName, "account_id"),
+					resource.TestCheckResourceAttr(resourceName, "tags.#", "2"),
 				),
 			},
 			// Test: Import
@@ -74,6 +91,14 @@ func TestAccNewRelicPipelineCloudRule_Basic(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 				//ImportStateVerifyIgnore: []string{"entity_version"},
+			},
+			// Test: Remove all tags
+			{
+				Config: testAccPipelineCloudRuleConfig(ruleNameUpdated, ruleDescriptionUpdated, ruleNRQLUpdated),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckNewRelicPipelineCloudRuleExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "tags.#", "0"),
+				),
 			},
 		},
 	})
@@ -139,11 +164,16 @@ func testAccCheckNewRelicPipelineCloudRuleExists(resourceName string) resource.T
 // testAccPipelineCloudRuleConfig is a helper function to generate the HCL configuration
 // for a newrelic_pipeline_cloud_rule resource.
 func testAccPipelineCloudRuleConfig(name, description, nrql string) string {
+	return testAccPipelineCloudRuleConfigWithTags(name, description, nrql, "")
+}
+
+// testAccPipelineCloudRuleConfigWithTags generates the configuration with the given tags blocks.
+func testAccPipelineCloudRuleConfigWithTags(name, description, nrql, tags string) string {
 	return fmt.Sprintf(`
 resource "newrelic_pipeline_cloud_rule" "foo" {
   name        = "%s"
   description = "%s"
   nrql        = "%s"
-}
-`, name, description, nrql)
+%s}
+`, name, description, nrql, tags)
 }

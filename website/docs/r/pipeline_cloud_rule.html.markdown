@@ -20,6 +20,11 @@ resource "newrelic_pipeline_cloud_rule" "foo" {
   name        = "Test Pipeline Cloud Rule"
   description = "This rule deletes all DEBUG logs from the dev environment."
   nrql        = "DELETE FROM Log WHERE logLevel = 'DEBUG' AND environment = 'dev'"
+
+  tags {
+    key    = "team"
+    values = ["platform"]
+  }
 }
 ```
 
@@ -31,6 +36,14 @@ The following arguments are supported:
 *   `name` - (Required) The name of the rule. This must be unique within an account.
 *   `nrql` - (Required) The NRQL query that defines the data to be processed by this Pipeline Cloud Rule.
 *   `description` - (Optional) Additional information about the rule.
+*   `tags` - (Optional) Tags to assign to the rule. Each `tags` block takes a `key` and one or more `values`. Tags whose key starts with `nr.` are added by the platform, are not shown in this argument and are kept when you change the tags. Removing every `tags` block removes all tags you set.
+
+### Nested `tags` blocks
+
+Each `tags` block supports:
+
+*   `key` - (Required) The tag key.
+*   `values` - (Required) The set of values of the tag. At least one value is required.
 
 ## Attributes Reference
 

@@ -130,6 +130,12 @@ data_source_newrelic_user_management.go:
 data_source_newrelic_user_management_test.go:
   test: true
   product_mapping: AUTH
+nerdgraph_variables.go:
+  test: false
+  product_mapping: SERVICE_ARCHITECTURE_INTELLIGENCE
+nerdgraph_variables_unit_test.go:
+  test: true
+  product_mapping: SERVICE_ARCHITECTURE_INTELLIGENCE
 resource_newrelic_account_management.go:
   test: false
   product_mapping: AUTH
@@ -724,6 +730,12 @@ structures_newrelic_pathpoint.go:
 structures_newrelic_pathpoint_test.go:
   test: true
   product_mapping: PATHPOINT
+structures_newrelic_pipeline_cloud_rule.go:
+  test: false
+  product_mapping: SERVICE_ARCHITECTURE_INTELLIGENCE
+structures_newrelic_pipeline_cloud_rule_unit_test.go:
+  test: true
+  product_mapping: SERVICE_ARCHITECTURE_INTELLIGENCE
 structures_newrelic_scorecard.go:
   test: false
   product_mapping: SERVICE_ARCHITECTURE_INTELLIGENCE
