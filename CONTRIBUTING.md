@@ -189,6 +189,27 @@ checkout go.mod` in the provider to go back to a released version of client.
 You'll want to make sure the version number in the provider lines up with the
 client version you want to be using as well.
 
+### Resources written with the Plugin Framework
+
+Most resources use the SDK v2. The provider also serves a Plugin Framework provider next to it
+through [terraform-plugin-mux](https://developer.hashicorp.com/terraform/plugin/mux), so a resource
+can be written with the [Plugin Framework](https://developer.hashicorp.com/terraform/plugin/framework)
+and sit beside the others. `newrelic_lookup_table` is the first one.
+
+* Register the resource in `Resources()` of `newrelic/provider_framework.go`. The provider
+  configuration schema of the framework half is built from `Provider()`, so a new provider
+  attribute is added to the SDK provider only. The framework half reads the settings it uses in
+  `Configure` and passes them to its resources as `frameworkProviderData`.
+* `TestMuxProviderServer` fails when the two halves cannot be served together.
+* Acceptance tests of a framework resource use `ProtoV5ProviderFactories: testAccProtoV5ProviderFactories`
+  instead of `Providers`. Tests of SDK resources keep `Providers: testAccProviders`.
+* A framework resource follows the file layout of the SDK resources: `resource_newrelic_<name>.go`
+  holds the schema and the CRUD methods, `structures_newrelic_<name>.go` the model and its
+  conversions, and `validators_newrelic_<name>.go` the validators.
+* `newrelic/helpers_lookup_table_unit_test.go` and `newrelic/resource_newrelic_lookup_table_unit_test.go`
+  show how to test a framework resource through the provider protocol, with no Terraform binary and
+  no credentials.
+
 ### Commit messages
 
 To keep a style and allow us to automate the generating of a change log, we

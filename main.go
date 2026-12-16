@@ -34,16 +34,24 @@ func main() {
 	flag.BoolVar(&debugMode, "debuggable", false, "set to true to run the provider with support for debuggers like delve")
 	flag.Parse()
 
+	// The provider is served by the SDK's plugin package so that its logging and debugging
+	// behavior stays as it was; only the server behind it changed, from the SDK provider alone
+	// to the SDK provider combined with the Plugin Framework provider.
+	providerServer, err := newrelic.NewMuxProviderServer(context.Background())
+	if err != nil {
+		log.Fatalln(err.Error())
+	}
+
 	if debugMode {
 		err := plugin.Debug(context.Background(), "registry.terraform.io/newrelic/newrelic",
 			&plugin.ServeOpts{
-				ProviderFunc: newrelic.Provider,
+				GRPCProviderFunc: providerServer,
 			})
 		if err != nil {
 			log.Println(err.Error())
 		}
 	} else {
 		plugin.Serve(&plugin.ServeOpts{
-			ProviderFunc: newrelic.Provider})
+			GRPCProviderFunc: providerServer})
 	}
 }

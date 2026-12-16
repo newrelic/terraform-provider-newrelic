@@ -48,29 +48,13 @@ func (c *Config) Client() (*nr.NewRelic, error) {
 		nr.ConfigRegion(c.Region),
 	)
 
-	tlsCfg := &tls.Config{}
-	var t = http.DefaultTransport
-
-	if c.CACertFile != "" {
-		caCert, _, err := read(c.CACertFile)
-		if err != nil {
-			log.Printf("Error reading CA Cert: %s", err)
-			return nil, err
-		}
-		caCertPool := x509.NewCertPool()
-		caCertPool.AppendCertsFromPEM([]byte(caCert))
-		tlsCfg.RootCAs = caCertPool
-
-		t = &http.Transport{TLSClientConfig: tlsCfg}
-	} else if c.InsecureSkipVerify {
-		tlsCfg.InsecureSkipVerify = true
-
-		t = &http.Transport{TLSClientConfig: tlsCfg}
+	t, err := c.transport()
+	if err != nil {
+		return nil, err
 	}
 
 	if logging.LogLevel() != "" {
 		options = append(options, nr.ConfigLogLevel(logging.LogLevel()))
-		t = logging.NewTransport("newrelic", t)
 	}
 
 	options = append(options, nr.ConfigHTTPTransport(t))
@@ -100,6 +84,37 @@ func (c *Config) Client() (*nr.NewRelic, error) {
 	log.Printf("[INFO] New Relic client configured")
 
 	return client, nil
+}
+
+// transport returns the HTTP transport for talking to New Relic: the default transport, or one
+// that trusts the configured CA certificate or skips certificate verification, wrapped in request
+// logging when TF_LOG is set. Every client built from this configuration shares it.
+func (c *Config) transport() (http.RoundTripper, error) {
+	tlsCfg := &tls.Config{}
+	var t = http.DefaultTransport
+
+	if c.CACertFile != "" {
+		caCert, _, err := read(c.CACertFile)
+		if err != nil {
+			log.Printf("Error reading CA Cert: %s", err)
+			return nil, err
+		}
+		caCertPool := x509.NewCertPool()
+		caCertPool.AppendCertsFromPEM([]byte(caCert))
+		tlsCfg.RootCAs = caCertPool
+
+		t = &http.Transport{TLSClientConfig: tlsCfg}
+	} else if c.InsecureSkipVerify {
+		tlsCfg.InsecureSkipVerify = true
+
+		t = &http.Transport{TLSClientConfig: tlsCfg}
+	}
+
+	if logging.LogLevel() != "" {
+		t = logging.NewTransport("newrelic", t)
+	}
+
+	return t, nil
 }
 
 // ProviderConfig for the custom provider

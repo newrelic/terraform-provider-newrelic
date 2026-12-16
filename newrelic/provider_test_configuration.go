@@ -1,4 +1,4 @@
-//go:build integration || unit || ALERTS || ALERTS_DEPRECATED || APIKS || APM || AUTH || CLOUD || DASHBOARDS || ENTITY || EVENTS || FLEET || INGEST || KEY_TRANSACTIONS || LOGGING_INTEGRATIONS || PATHPOINT || SERVICE_ARCHITECTURE_INTELLIGENCE || SYNTHETICS || WORKFLOW_AUTOMATION || WORKFLOW_INTEGRATIONS || WORKLOADS
+//go:build integration || unit || ALERTS || ALERTS_DEPRECATED || APIKS || APM || AUTH || CLOUD || DASHBOARDS || ENTITY || EVENTS || FLEET || INGEST || KEY_TRANSACTIONS || LOGGING_INTEGRATIONS || LOOKUP_TABLES || PATHPOINT || SERVICE_ARCHITECTURE_INTELLIGENCE || SYNTHETICS || WORKFLOW_AUTOMATION || WORKFLOW_INTEGRATIONS || WORKLOADS
 
 // Test helpers
 //
@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -37,6 +38,7 @@ var (
 	testAccExpectedAlertPolicyName             string
 	testAccAPIKey                              string
 	testAccProviders                           map[string]*schema.Provider
+	testAccProtoV5ProviderFactories            map[string]func() (tfprotov5.ProviderServer, error)
 	testAccProvider                            *schema.Provider
 	testFleetAPIKey                            string
 	testFleetAccountID                         int
@@ -64,6 +66,18 @@ func init() {
 	testAccProvider = Provider()
 	testAccProviders = map[string]*schema.Provider{
 		"newrelic": testAccProvider,
+	}
+	// Resources written with the Plugin Framework are only reachable through the mux server that
+	// combines them with the SDK provider, so tests for those resources use these factories. They
+	// mux testAccProvider so that helpers reading testAccProvider.Meta() keep working.
+	testAccProtoV5ProviderFactories = map[string]func() (tfprotov5.ProviderServer, error){
+		"newrelic": func() (tfprotov5.ProviderServer, error) {
+			newServer, err := newMuxProviderServer(context.Background(), testAccProvider)
+			if err != nil {
+				return nil, err
+			}
+			return newServer(), nil
+		},
 	}
 	testAccAPIKey = os.Getenv("NEW_RELIC_API_KEY")
 	if v := os.Getenv("NEW_RELIC_API_KEY"); v == "" {
