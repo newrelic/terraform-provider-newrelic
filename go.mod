@@ -74,4 +74,4 @@ require (
 	gopkg.in/sourcemap.v1 v1.0.5 // indirect
 )
 
-replace github.com/newrelic/newrelic-client-go/v2 => github.com/nr-jaszczult/newrelic-client-go/v2 v2.0.0-20261215202701-b3868d1cfeab
+replace github.com/newrelic/newrelic-client-go/v2 => github.com/nr-jaszczult/newrelic-client-go/v2 v2.0.0-20261217182747-028e756d807d
