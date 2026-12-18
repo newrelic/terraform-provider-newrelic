@@ -55,6 +55,20 @@ resource "newrelic_fleet" "k8s_clusters" {
 }
 ```
 
+### Config-only Kubernetes Cluster Fleet for Pipeline Control Gateway
+
+```hcl
+resource "newrelic_fleet" "pcg_clusters" {
+  name                = "Pipeline Control Gateway Clusters"
+  managed_entity_type = "KUBERNETESCLUSTER"
+
+  traits {
+    agent_control_mode = "CONFIG_AGENTS_ONLY"
+    products           = ["PIPELINE_CONTROL_GATEWAY"]
+  }
+}
+```
+
 ## Argument Reference
 
 The following arguments are supported:
@@ -65,6 +79,12 @@ The following arguments are supported:
 * `description` - (Optional) A description of the fleet. This can be updated after creation.
 * `tags` - (Optional) A list of tags for the fleet. Each tag should be in the format `"key:value1,value2"` where multiple values can be comma-separated.
 * `organization_id` - (Optional) The organization ID. If not provided, it will be automatically fetched from your account. **Note**: This cannot be changed after creation (forces new resource).
+* `traits` - (Optional) Fixed properties of the fleet. See [Nested traits block](#nested-traits-block) below. **Note**: These cannot be changed after creation (forces new resource).
+
+### Nested `traits` block
+
+* `agent_control_mode` - (Optional) How Agent Control manages the agents in the fleet. Valid values are `FULL_MANAGEMENT` (Agent Control manages agent config, installs, and upgrades) and `CONFIG_AGENTS_ONLY` (Agent Control manages agent config only). The API validates the combination with `managed_entity_type` and `products`. A fleet created without a mode has an empty value.
+* `products` - (Optional) A set of the products the fleet is used by or with. Valid values: `PIPELINE_CONTROL_GATEWAY`.
 
 ## Attributes Reference
 
