@@ -837,6 +837,9 @@ func expandDashboardWidgetInput(w map[string]interface{}, meta interface{}, visu
 		var l dashboards.DashboardWidgetLegend
 		qBool, _ := q.(bool)
 		l.Enabled = &qBool
+		if p, ok2 := w["legend_position"]; ok2 {
+			l.Position = p.(string)
+		}
 		cfg.Legend = &l
 	}
 	if q, ok := w["facet_show_other_series"]; ok {
@@ -1197,7 +1200,7 @@ func expandChartStylesLineWidths(m map[string]interface{}) *dashboards.Dashboard
 	lwMap := lwList[0].(map[string]interface{})
 	lw := &dashboards.DashboardWidgetChartStylesLineWidths{}
 	if v, ok := lwMap["line_width"]; ok {
-		lw.LineWidth = v.(int)
+		lw.LineWidth = v.(float64)
 	}
 	if s, ok := lwMap["series_overrides"]; ok {
 		for _, so := range s.([]interface{}) {
@@ -1210,7 +1213,7 @@ func expandChartStylesLineWidths(m map[string]interface{}) *dashboards.Dashboard
 				override.SeriesName = v.(string)
 			}
 			if v, ok := som["line_width"]; ok {
-				override.LineWidth = v.(int)
+				override.LineWidth = v.(float64)
 			}
 			lw.SeriesOverrides = append(lw.SeriesOverrides, override)
 		}
@@ -1665,6 +1668,9 @@ func flattenDashboardWidget(in *entities.DashboardWidget, pageGUID string) (stri
 
 	if rawCfg.Legend != nil {
 		out["legend_enabled"] = rawCfg.Legend.Enabled
+		if rawCfg.Legend.Position != "" {
+			out["legend_position"] = rawCfg.Legend.Position
+		}
 	}
 	if rawCfg.Facet != nil {
 		out["facet_show_other_series"] = rawCfg.Facet.ShowOtherSeries

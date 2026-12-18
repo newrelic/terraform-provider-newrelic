@@ -1,3 +1,13 @@
+<a name="v3.104.2"></a>
+## [v3.104.2] - 2026-12-16
+### Bug Fixes
+- **dashboards:** add legend_position, fix line_width float64, point_type enum, and docs ([#3309](https://github.com/newrelic/terraform-provider-newrelic/issues/3309))
+
+### Documentation Updates
+- **fedlogs:** add terraform provisioning guide for Federated Logs ([#3120](https://github.com/newrelic/terraform-provider-newrelic/issues/3120))
+
+<a name="v3.104.1"></a>
+## [v3.104.1] - 2026-12-16
 <a name="v3.104.0"></a>
 ## [v3.104.0] - 2026-12-15
 ### Features
@@ -3041,7 +3051,9 @@ new synthetics resources use GraphQL API schema
 ## [v0.1.1] - 2017-08-02
 <a name="v0.1.0"></a>
 ## v0.1.0 - 2017-06-21
-[Unreleased]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.104.0...HEAD
+[Unreleased]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.104.2...HEAD
+[v3.104.2]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.104.1...v3.104.2
+[v3.104.1]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.104.0...v3.104.1
 [v3.104.0]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.103.1...v3.104.0
 [v3.103.1]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.103.0...v3.103.1
 [v3.103.0]: https://github.com/newrelic/terraform-provider-newrelic/compare/v3.102.4...v3.103.0
