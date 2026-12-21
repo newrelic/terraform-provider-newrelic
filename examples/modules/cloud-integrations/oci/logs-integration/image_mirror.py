@@ -8,10 +8,13 @@ Docker Registry HTTP API v2 using only the Python standard library -- no pip ins
 required in that environment.
 
 Modes:
-  resolve   Terraform external data source. Reads {"source_image", "platform"} from stdin and
-            prints {"digest", "tag"}: the digest of the platform-specific manifest and the tag
-            to push it under. Read-only, re-evaluated on every plan so a re-apply notices when
-            the tag points at a new image. If source_image resolves to "latest", looks up the
+  resolve   Terraform external data source. Reads {"source_image", "platform",
+            "verify_signature"} from stdin and prints {"digest", "tag"}: the digest of the
+            platform-specific manifest and the tag to push it under. Fails unless that digest
+            carries a New Relic signature (see image_signature.py), unless verify_signature is
+            "false". Read-only apart from fetching New Relic's public signing keys.
+            Re-evaluated on every plan so a re-apply notices when the tag points at a new
+            image. If source_image resolves to "latest", looks up the
             real version tag published alongside it (same digest) and uses that as the
             destination tag instead, so the customer's registry keeps an identifiable,
             retained version per release rather than one "latest" tag overwritten in place.
@@ -36,6 +39,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+# image_signature.py sits next to this file. Found by path, so the import also works when Python
+# leaves the script's directory off sys.path (-I, -P, PYTHONSAFEPATH).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import image_signature  # noqa: E402
+
 OCI_INDEX = "application/vnd.oci.image.index.v1+json"
 OCI_MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 DOCKER_LIST = "application/vnd.docker.distribution.manifest.list.v2+json"
@@ -45,6 +53,13 @@ MANIFEST_ACCEPT = ",".join([OCI_INDEX, DOCKER_LIST, OCI_MANIFEST, DOCKER_MANIFES
 MAX_ATTEMPTS = 6
 TIMEOUT_SECONDS = 120
 CHUNK_SIZE = 1024 * 1024
+
+# The repository New Relic publishes the function image to. Signatures name it, wherever the
+# image is pulled from, so a copy of the image hosted elsewhere verifies if its signature was
+# copied with it.
+SIGNED_REPOSITORY = "docker.io/newrelic/oci-log-forwarder"
+# Public keys of the oci-signer key that signs it. Key names in this URL are lowercase.
+SIGNING_KEYS_URL = "https://publickeys.newrelic.com/g/agent-control-oci/global/oci-log-forwarder/jwks.json"
 # A newly created OCI auth token can take a few minutes before the registry accepts it.
 AUTH_PROPAGATION_SECONDS = int(os.environ.get("AUTH_PROPAGATION_SECONDS", "300"))
 
@@ -312,12 +327,18 @@ def sha256_digest(data):
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
-def resolve(source_image, platform):
+def resolve(source_image, platform, verify_signature=True):
     """Returns (digest, tag) of the manifest for platform behind source_image."""
     host, repository, tag, digest = parse_image(source_image)
     source = Registry(host, repository, "pull",
                        os.environ.get("SOURCE_USERNAME", ""), os.environ.get("SOURCE_PASSWORD", ""))
     media_type, body = source.get_manifest(digest or tag)
+    # A registry can answer an @sha256: request with a different manifest. Every digest this
+    # function follows is checked against the bytes that come back, so the digest it returns is
+    # reachable from the pin; otherwise copy() would verify a substitute against its own digest
+    # and pass.
+    if digest and sha256_digest(body) != digest:
+        raise RegistryError("manifest from %s does not match %s" % (source_image, digest))
 
     if media_type in (OCI_INDEX, DOCKER_LIST):
         wanted_os, wanted_arch = platform.split("/")[:2]
@@ -326,9 +347,36 @@ def resolve(source_image, platform):
                    and m.get("platform", {}).get("architecture") == wanted_arch]
         if not matches:
             raise RegistryError("%s has no %s image" % (source_image, platform))
-        media_type, body = source.get_manifest(matches[0]["digest"])
+        # Checked unconditionally: the index names this digest, so there is always something to
+        # compare against, even when the index itself was reached through a tag.
+        child = matches[0]["digest"]
+        media_type, body = source.get_manifest(child)
+        if sha256_digest(body) != child:
+            raise RegistryError("%s manifest from %s does not match %s" % (
+                platform, source_image, child))
 
     manifest_digest = sha256_digest(body)
+
+    # The only signature check: Terraform reads this data source before creating any resource, so
+    # copy() only ever receives a digest this check passed in the same run.
+    if verify_signature:
+        try:
+            keys = image_signature.fetch_keys(SIGNING_KEYS_URL)
+        except image_signature.SignatureError as e:
+            raise RegistryError(
+                "could not read New Relic's image signing keys: %s. The module checks the function "
+                "image's signature against them, so Terraform needs HTTPS access to "
+                "publickeys.newrelic.com." % e)
+        try:
+            kid = image_signature.verify(source, manifest_digest, SIGNED_REPOSITORY, keys)
+        except image_signature.SignatureError as e:
+            raise RegistryError(
+                "%s (%s) is not signed by New Relic: %s. The module deploys only images New Relic "
+                "signed. If function_image points at a copy of New Relic's image in your own "
+                "registry, copy its sha256-<digest>.sig signature tag along with it. For an image "
+                "you built yourself, set verify_function_image_signature to false." % (
+                    source_image, manifest_digest, e))
+        log("%s carries a New Relic signature (key %s)" % (manifest_digest, kid))
 
     dest_tag = tag
     if dest_tag == "latest":
@@ -408,7 +456,8 @@ def main():
     try:
         if mode == "resolve":
             query = json.load(sys.stdin)
-            digest, tag = resolve(query["source_image"], query.get("platform") or "linux/amd64")
+            digest, tag = resolve(query["source_image"], query.get("platform") or "linux/amd64",
+                                  query.get("verify_signature") != "false")
             print(json.dumps({"digest": digest, "tag": tag}))
         elif mode == "copy":
             copy(os.environ)

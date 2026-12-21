@@ -32,6 +32,7 @@ See the [Cloud integrations guide](https://registry.terraform.io/providers/newre
 | `batch_time_in_sec` | number | `60` | no | Max wait before flushing a batch (max `300`) |
 | `user_ocid` | string | `""` | no | OCID of the user Terraform authenticates as; used to look up the Container Registry username and to create the auth token that pushes the function image. Not needed when both `registry_username` and `registry_auth_token` are set |
 | `function_image` | string | `"docker.io/newrelic/oci-log-forwarder:latest"` | no | Public source image, mirrored into a private repo in your tenancy. Re-apply after a new push under the same tag to pick up the update |
+| `verify_function_image_signature` | bool | `true` | no | Deploy the function image only if it carries a New Relic signature, checked against the keys at `publickeys.newrelic.com`. Set `false` only for an image you built yourself |
 | `registry_username` | string | `""` | no | Container Registry username (no tenancy namespace). Leave empty to derive from `user_ocid` |
 | `registry_auth_token` | string (sensitive) | `""` | no | Existing registry auth token. Leave empty to let the module create one (OCI allows 2 per user) |
 | `debug_enabled` | string | `"FALSE"` | no | Enables Function debug mode |
