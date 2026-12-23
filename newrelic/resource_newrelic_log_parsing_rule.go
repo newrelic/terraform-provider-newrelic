@@ -197,20 +197,20 @@ func resourceNewRelicLogParsingRuleUpdate(ctx context.Context, d *schema.Resourc
 	ruleID := d.Id()
 
 	var diags diag.Diagnostics
-	if e, ok := d.GetOk("matched"); ok {
+	// GetOk reports false as unset; GetOkExists sees an explicit matched = false.
+	if e, ok := d.GetOkExists("matched"); ok {
 		if !e.(bool) {
 			diags = append(diags, diag.Diagnostic{
 				Severity: diag.Warning,
 				Summary:  "The grok pattern is not tested against log lines from the New Relic",
 			})
 		}
-		return diags
 	}
 	_, err := client.Logconfigurations.LogConfigurationsUpdateParsingRuleWithContext(ctx, accountID, ruleID, updateInput)
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	return resourceNewRelicLogParsingRuleRead(ctx, d, meta)
+	return diags
 }
 
 func expandLogParsingRuleUpdateInput(d *schema.ResourceData) logconfigurations.LogConfigurationsParsingRuleConfiguration {

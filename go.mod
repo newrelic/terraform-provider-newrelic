@@ -1,6 +1,6 @@
 module github.com/newrelic/terraform-provider-newrelic/v3
 
-go 1.26.0
+go 1.27.5
 
 require (
 	github.com/hashicorp/go-cty v1.4.1-0.20200414143053-d3edf31b6320
