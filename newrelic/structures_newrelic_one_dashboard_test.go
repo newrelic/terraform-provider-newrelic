@@ -712,3 +712,36 @@ func TestFlattenDashboardWidget_YAxisLeftScale_LineOnly(t *testing.T) {
 	_, scalePresent := areaOut["y_axis_left_scale"]
 	assert.False(t, scalePresent, "y_axis_left_scale must not be set on widget_area")
 }
+
+// TestExpandDashboardWidgetInput_RowZeroClampedToOne verifies that a row=0 value
+// is clamped to row=1 before being sent to the API, preventing perpetual drift
+// caused by the API normalising row=0 to row=1 and storing row=1 in state.
+func TestExpandDashboardWidgetInput_RowZeroClampedToOne(t *testing.T) {
+	w := map[string]interface{}{
+		"id":     "",
+		"row":    0,
+		"column": 1,
+		"height": 3,
+		"width":  4,
+		"title":  "test widget",
+	}
+	widget, _, err := expandDashboardWidgetInput(w, nil, "viz.billboard")
+	assert.NoError(t, err)
+	assert.Equal(t, 1, widget.Layout.Row, "row=0 must be clamped to row=1")
+}
+
+// TestExpandDashboardWidgetInput_PositiveRowUnchanged verifies that a valid
+// positive row value is passed through without modification.
+func TestExpandDashboardWidgetInput_PositiveRowUnchanged(t *testing.T) {
+	w := map[string]interface{}{
+		"id":     "",
+		"row":    5,
+		"column": 3,
+		"height": 3,
+		"width":  4,
+		"title":  "test widget",
+	}
+	widget, _, err := expandDashboardWidgetInput(w, nil, "viz.billboard")
+	assert.NoError(t, err)
+	assert.Equal(t, 5, widget.Layout.Row, "row must not be modified when positive")
+}

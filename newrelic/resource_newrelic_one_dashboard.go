@@ -30,7 +30,8 @@ func resourceNewRelicOneDashboard() *schema.Resource {
 			},
 			"page": {
 				Type:        schema.TypeList,
-				Required:    true,
+				Optional:    true,
+				Computed:    true,
 				Description: "",
 				Elem:        dashboardPageSchemaElem(),
 			},
