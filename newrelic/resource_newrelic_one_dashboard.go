@@ -30,8 +30,7 @@ func resourceNewRelicOneDashboard() *schema.Resource {
 			},
 			"page": {
 				Type:        schema.TypeList,
-				Optional:    true,
-				Computed:    true,
+				Required:    true,
 				Description: "",
 				Elem:        dashboardPageSchemaElem(),
 			},
@@ -328,8 +327,9 @@ func dashboardWidgetSchemaBase() map[string]*schema.Schema {
 			ValidateFunc: validation.IntAtLeast(1),
 		},
 		"row": {
-			Type:     schema.TypeInt,
-			Required: true,
+			Type:         schema.TypeInt,
+			Required:     true,
+			ValidateFunc: validation.IntAtLeast(1),
 		},
 		"width": {
 			Type:         schema.TypeInt,

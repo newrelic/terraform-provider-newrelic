@@ -2365,10 +2365,6 @@ func validateDashboardArguments(ctx context.Context, d *schema.ResourceDiff, met
 	validateWidgetDataFormatterStructure(d, &errorsList, "widget_billboard")
 	// add any other validation functions here
 
-	if err := normaliseDashboardWidgetConfig(d); err != nil {
-		log.Printf("[WARN] could not normalise dashboard widget config ordering: %s", err)
-	}
-
 	if len(errorsList) == 0 {
 		return nil
 	}
@@ -2381,99 +2377,6 @@ func validateDashboardArguments(ctx context.Context, d *schema.ResourceDiff, met
 
 	return errors.New(errorsString)
 }
-
-// normaliseDashboardWidgetConfig sorts same-type widget lists within each page
-// by row then column so that the planned config order matches what the API
-// returns. It also clamps any row < 1 to 1, mirroring the API's behaviour.
-// Both adjustments are done in-place on the diff's new value via SetNew so
-// Terraform sees a clean, stable plan rather than perpetual ordering drift.
-func normaliseDashboardWidgetConfig(d *schema.ResourceDiff) error {
-	widgetTypes := []string{
-		"widget_area", "widget_bar", "widget_billboard", "widget_bullet",
-		"widget_funnel", "widget_heatmap", "widget_histogram", "widget_json",
-		"widget_line", "widget_log_table", "widget_markdown", "widget_pie",
-		"widget_stacked_bar", "widget_table", "widget_treemap",
-	}
-
-	_, pagesRaw := d.GetChange("page")
-	pages, ok := pagesRaw.([]interface{})
-	if !ok || len(pages) == 0 {
-		return nil
-	}
-
-	changed := false
-	for _, pageRaw := range pages {
-		if pageRaw == nil {
-			continue
-		}
-		page, ok := pageRaw.(map[string]interface{})
-		if !ok {
-			continue
-		}
-		for _, wt := range widgetTypes {
-			widgetsRaw, ok := page[wt]
-			if !ok {
-				continue
-			}
-			widgets, ok := widgetsRaw.([]interface{})
-			if !ok {
-				continue
-			}
-
-			// Clamp row < 1 to 1 for each widget (mirrors API normalisation).
-			for _, wRaw := range widgets {
-				w, ok := wRaw.(map[string]interface{})
-				if !ok {
-					continue
-				}
-				if row, ok := w["row"].(int); ok && row < 1 {
-					w["row"] = 1
-					changed = true
-				}
-			}
-
-			// Sort by row then column if there are at least 2 widgets.
-			if len(widgets) >= 2 {
-				sorted := make([]interface{}, len(widgets))
-				copy(sorted, widgets)
-				sort.SliceStable(sorted, func(a, b int) bool {
-					wa, wok1 := sorted[a].(map[string]interface{})
-					wb, wok2 := sorted[b].(map[string]interface{})
-					if !wok1 || !wok2 {
-						return false
-					}
-					ra, _ := wa["row"].(int)
-					ca, _ := wa["column"].(int)
-					rb, _ := wb["row"].(int)
-					cb, _ := wb["column"].(int)
-					if ra != rb {
-						return ra < rb
-					}
-					return ca < cb
-				})
-				// Clear widget IDs from the sorted config maps. The `id` field is
-				// Computed-only (not set in HCL), so its value in the new-config maps
-				// is a position-based carry-over from the prior state. After reordering,
-				// those IDs are no longer at the right positions; leaving them in place
-				// causes spurious id drift. Clearing them lets Terraform compute the
-				// correct IDs from the state for each position.
-				for _, sw := range sorted {
-					if wm, ok := sw.(map[string]interface{}); ok {
-						delete(wm, "id")
-					}
-				}
-				page[wt] = sorted
-				changed = true
-			}
-		}
-	}
-
-	if changed {
-		return d.SetNew("page", pages)
-	}
-	return nil
-}
-
 
 func validateDashboardVariableOptions(d *schema.ResourceDiff) error {
 	_, variablesListObtained := d.GetChange("variable")
