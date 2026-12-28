@@ -8,6 +8,7 @@ import (
 	"log"
 	"reflect"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -569,6 +570,16 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 				page.Widgets = append(page.Widgets, *widget)
 			}
 		}
+
+		// Sort widgets by row then column before sending to the API.
+		// The API returns widgets in this order, so pre-sorting prevents
+		// layout surprises from API coordinate normalization.
+		sort.Slice(page.Widgets, func(i, j int) bool {
+			if page.Widgets[i].Layout.Row != page.Widgets[j].Layout.Row {
+				return page.Widgets[i].Layout.Row < page.Widgets[j].Layout.Row
+			}
+			return page.Widgets[i].Layout.Column < page.Widgets[j].Layout.Column
+		})
 
 		expanded[pageIndex] = page
 	}
@@ -1606,6 +1617,31 @@ func flattenDashboardPage(in *[]entities.DashboardPage) []interface{} {
 			}
 		}
 
+		// Sort each widget-type bucket by row then column so that Terraform
+		// state order always matches what the API returns. Without this sort,
+		// same-type widgets written out-of-order in HCL produce perpetual drift
+		// because the API normalises positions and returns them sorted.
+		for k, v := range m {
+			if k == "guid" || k == "name" || k == "description" {
+				continue
+			}
+			wl, ok := v.([]interface{})
+			if !ok || len(wl) < 2 {
+				continue
+			}
+			sort.Slice(wl, func(a, b int) bool {
+				wa := wl[a].(map[string]interface{})
+				wb := wl[b].(map[string]interface{})
+				ra, ca := wa["row"].(int), wa["column"].(int)
+				rb, cb := wb["row"].(int), wb["column"].(int)
+				if ra != rb {
+					return ra < rb
+				}
+				return ca < cb
+			})
+			m[k] = wl
+		}
+
 		out[i] = m
 	}
 
@@ -2323,6 +2359,7 @@ func validateDashboardArguments(ctx context.Context, d *schema.ResourceDiff, met
 
 	validateWidgetDataFormatterStructure(d, &errorsList, "widget_table")
 	validateWidgetDataFormatterStructure(d, &errorsList, "widget_billboard")
+	validateWidgetOrdering(d, &errorsList)
 	// add any other validation functions here
 
 	if len(errorsList) == 0 {
@@ -2336,6 +2373,62 @@ func validateDashboardArguments(ctx context.Context, d *schema.ResourceDiff, met
 	}
 
 	return errors.New(errorsString)
+}
+
+// validateWidgetOrdering checks that same-type widgets within each page are
+// listed in ascending row-then-column order. Out-of-order widgets cause
+// perpetual plan drift because the API returns widgets sorted by position and
+// Terraform matches state elements by index within each widget-type list.
+func validateWidgetOrdering(d *schema.ResourceDiff, errorsList *[]string) {
+	widgetTypes := []string{
+		"widget_area", "widget_bar", "widget_billboard", "widget_bullet",
+		"widget_funnel", "widget_heatmap", "widget_histogram", "widget_json",
+		"widget_line", "widget_log_table", "widget_markdown", "widget_pie",
+		"widget_stacked_bar", "widget_table", "widget_treemap",
+	}
+
+	_, pagesRaw := d.GetChange("page")
+	pages, ok := pagesRaw.([]interface{})
+	if !ok {
+		return
+	}
+
+	for pageIdx, pageRaw := range pages {
+		if pageRaw == nil {
+			continue
+		}
+		page, ok := pageRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		for _, wt := range widgetTypes {
+			widgetsRaw, ok := page[wt]
+			if !ok {
+				continue
+			}
+			widgets, ok := widgetsRaw.([]interface{})
+			if !ok || len(widgets) < 2 {
+				continue
+			}
+			for idx := 1; idx < len(widgets); idx++ {
+				prev, ok1 := widgets[idx-1].(map[string]interface{})
+				curr, ok2 := widgets[idx].(map[string]interface{})
+				if !ok1 || !ok2 {
+					continue
+				}
+				pr, pc := prev["row"].(int), prev["column"].(int)
+				cr, cc := curr["row"].(int), curr["column"].(int)
+				outOfOrder := cr < pr || (cr == pr && cc < pc)
+				if outOfOrder {
+					*errorsList = append(*errorsList, fmt.Sprintf(
+						"page[%d].%s[%d] (row=%d, col=%d) must come after %s[%d] (row=%d, col=%d) — "+
+							"widgets of the same type must be listed in ascending row-then-column order to avoid plan drift",
+						pageIdx, wt, idx, cr, cc, wt, idx-1, pr, pc,
+					))
+				}
+			}
+		}
+	}
 }
 
 func validateDashboardVariableOptions(d *schema.ResourceDiff) error {

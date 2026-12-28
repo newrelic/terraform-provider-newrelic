@@ -5,6 +5,7 @@ package newrelic
 import (
 	"testing"
 
+	"github.com/newrelic/newrelic-client-go/v2/pkg/common"
 	"github.com/newrelic/newrelic-client-go/v2/pkg/dashboards"
 	"github.com/newrelic/newrelic-client-go/v2/pkg/entities"
 	"github.com/stretchr/testify/assert"
@@ -551,6 +552,133 @@ func TestExpandDashboardWidgetChartTypes_StackedBar(t *testing.T) {
 	// unstable_chart_types absent/empty should return nil
 	resultUnstable := expandDashboardWidgetChartTypes(w, "unstable_chart_types")
 	assert.Nil(t, resultUnstable)
+}
+
+// TestFlattenDashboardPage_SortsWidgetsByRowColumn verifies that flattenDashboardPage
+// returns widgets within each type bucket sorted by row then column, regardless of
+// the order the API returns them. This ensures Terraform state order is stable and
+// matches what the API returns, preventing perpetual plan drift when same-type widgets
+// are written out-of-order in HCL.
+func TestFlattenDashboardPage_SortsWidgetsByRowColumn(t *testing.T) {
+	pageGUID := common.EntityGUID("test-page-guid")
+
+	// Two widget_billboard entries deliberately out of ascending row order:
+	// billboard-A is at row=3, billboard-B is at row=1.
+	// After flatten the state should have B first (row=1) then A (row=3).
+	pages := []entities.DashboardPage{
+		{
+			GUID: pageGUID,
+			Name: "Test Page",
+			Widgets: []entities.DashboardWidget{
+				{
+					ID:    "widget-billboard-A",
+					Title: "Billboard A",
+					Layout: entities.DashboardWidgetLayout{Row: 3, Column: 1, Height: 3, Width: 4},
+					Visualization: entities.DashboardWidgetVisualization{ID: "viz.billboard"},
+				},
+				{
+					ID:    "widget-billboard-B",
+					Title: "Billboard B",
+					Layout: entities.DashboardWidgetLayout{Row: 1, Column: 1, Height: 3, Width: 4},
+					Visualization: entities.DashboardWidgetVisualization{ID: "viz.billboard"},
+				},
+				{
+					ID:    "widget-line-C",
+					Title: "Line C",
+					Layout: entities.DashboardWidgetLayout{Row: 2, Column: 1, Height: 3, Width: 4},
+					Visualization: entities.DashboardWidgetVisualization{ID: "viz.line"},
+				},
+			},
+		},
+	}
+
+	result := flattenDashboardPage(&pages)
+	assert.Len(t, result, 1)
+
+	page := result[0].(map[string]interface{})
+
+	billboards := page["widget_billboard"].([]interface{})
+	assert.Len(t, billboards, 2)
+	bb0 := billboards[0].(map[string]interface{})
+	bb1 := billboards[1].(map[string]interface{})
+	assert.Equal(t, 1, bb0["row"], "billboard[0] should be at row=1 (widget-B)")
+	assert.Equal(t, "widget-billboard-B", bb0["id"])
+	assert.Equal(t, 3, bb1["row"], "billboard[1] should be at row=3 (widget-A)")
+	assert.Equal(t, "widget-billboard-A", bb1["id"])
+
+	lines := page["widget_line"].([]interface{})
+	assert.Len(t, lines, 1)
+	assert.Equal(t, 2, lines[0].(map[string]interface{})["row"])
+}
+
+// TestFlattenDashboardPage_SameTiebreakByColumn verifies that when two same-type
+// widgets share the same row, they are sorted by column ascending.
+func TestFlattenDashboardPage_SameTiebreakByColumn(t *testing.T) {
+	pageGUID := common.EntityGUID("test-page-guid-2")
+
+	pages := []entities.DashboardPage{
+		{
+			GUID: pageGUID,
+			Name: "Test Page",
+			Widgets: []entities.DashboardWidget{
+				{
+					ID:    "bar-right",
+					Title: "Bar Right",
+					Layout: entities.DashboardWidgetLayout{Row: 1, Column: 7, Height: 3, Width: 5},
+					Visualization: entities.DashboardWidgetVisualization{ID: "viz.bar"},
+				},
+				{
+					ID:    "bar-left",
+					Title: "Bar Left",
+					Layout: entities.DashboardWidgetLayout{Row: 1, Column: 1, Height: 3, Width: 6},
+					Visualization: entities.DashboardWidgetVisualization{ID: "viz.bar"},
+				},
+			},
+		},
+	}
+
+	result := flattenDashboardPage(&pages)
+	page := result[0].(map[string]interface{})
+	bars := page["widget_bar"].([]interface{})
+	assert.Len(t, bars, 2)
+	assert.Equal(t, 1, bars[0].(map[string]interface{})["column"], "bar[0] should be at column=1")
+	assert.Equal(t, "bar-left", bars[0].(map[string]interface{})["id"])
+	assert.Equal(t, 7, bars[1].(map[string]interface{})["column"], "bar[1] should be at column=7")
+	assert.Equal(t, "bar-right", bars[1].(map[string]interface{})["id"])
+}
+
+// TestFlattenDashboardPage_AlreadySorted verifies that an already-sorted widget list
+// is unchanged by the sort (idempotency).
+func TestFlattenDashboardPage_AlreadySorted(t *testing.T) {
+	pageGUID := common.EntityGUID("test-page-guid-3")
+
+	pages := []entities.DashboardPage{
+		{
+			GUID: pageGUID,
+			Name: "Test Page",
+			Widgets: []entities.DashboardWidget{
+				{
+					ID:    "line-1",
+					Title: "Line 1",
+					Layout: entities.DashboardWidgetLayout{Row: 1, Column: 1, Height: 3, Width: 6},
+					Visualization: entities.DashboardWidgetVisualization{ID: "viz.line"},
+				},
+				{
+					ID:    "line-2",
+					Title: "Line 2",
+					Layout: entities.DashboardWidgetLayout{Row: 2, Column: 1, Height: 3, Width: 6},
+					Visualization: entities.DashboardWidgetVisualization{ID: "viz.line"},
+				},
+			},
+		},
+	}
+
+	result := flattenDashboardPage(&pages)
+	page := result[0].(map[string]interface{})
+	lines := page["widget_line"].([]interface{})
+	assert.Len(t, lines, 2)
+	assert.Equal(t, "line-1", lines[0].(map[string]interface{})["id"])
+	assert.Equal(t, "line-2", lines[1].(map[string]interface{})["id"])
 }
 
 // TestFlattenDashboardWidget_YAxisLeftScale_LineOnly verifies that y_axis_left_scale

@@ -204,7 +204,7 @@ resource "newrelic_one_dashboard" "example" {
 
 - **Level 1 — Dashboard:** The resource itself. Set `name`, `permissions`, `account_id`, `description`, and all `variable` blocks here. Variables are scoped to the entire dashboard and available on all pages.
 - **Level 2 — Page:** Each `page` block creates one tab. A dashboard must have at least one `page`. Pages render in the order they appear in your configuration.
-- **Level 3 — Widget:** Widget blocks (`widget_line`, `widget_billboard`, etc.) live inside a `page` block. Each widget is positioned using `row`, `column`, `width`, and `height`. **Widgets must be listed in ascending row-then-column order** within each page — out-of-order blocks cause Terraform to detect spurious drift on every subsequent `plan` run.
+- **Level 3 — Widget:** Widget blocks (`widget_line`, `widget_billboard`, etc.) live inside a `page` block. Each widget is positioned using `row`, `column`, `width`, and `height`. The provider automatically sorts widgets of the same type by row then column when reading state, so a stable layout no longer depends on the order widgets appear in your configuration. **However, it is still strongly recommended to list widgets of the same type in ascending row-then-column order** — the provider will raise a validation error if same-type widgets are out of order, since this is almost always a layout mistake that would cause unexpected positioning.
 
 ---
 
@@ -232,7 +232,7 @@ The following attributes are available on every widget type (except [`widget_mar
 | Attribute | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
 | `title` | string | Yes | — | The widget title displayed in the header bar. |
-| `row` | int | Yes | — | The starting row position of the widget (1-indexed). Widgets must be ordered by row then column to avoid drift on subsequent plans. |
+| `row` | int | Yes | — | The starting row position of the widget (1-indexed). The provider sorts same-type widgets by row then column when reading state; list same-type widgets in this order to avoid a validation error. |
 | `column` | int | Yes | — | The starting column position of the widget (1–12). |
 | `width` | int | No | `4` | The width of the widget in dashboard columns (1–12). |
 | `height` | int | No | `3` | The height of the widget in dashboard rows. Minimum value is `1`. |
