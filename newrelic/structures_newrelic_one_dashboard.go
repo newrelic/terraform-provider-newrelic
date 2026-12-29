@@ -8,6 +8,7 @@ import (
 	"log"
 	"reflect"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -570,6 +571,16 @@ func expandDashboardPageInput(d *schema.ResourceData, pages []interface{}, meta 
 			}
 		}
 
+		// Sort widgets by row then column before sending to the API.
+		// The API returns widgets in this order, so pre-sorting prevents
+		// layout surprises from API coordinate normalization.
+		sort.Slice(page.Widgets, func(i, j int) bool {
+			if page.Widgets[i].Layout.Row != page.Widgets[j].Layout.Row {
+				return page.Widgets[i].Layout.Row < page.Widgets[j].Layout.Row
+			}
+			return page.Widgets[i].Layout.Column < page.Widgets[j].Layout.Column
+		})
+
 		expanded[pageIndex] = page
 	}
 
@@ -799,16 +810,16 @@ func expandDashboardWidgetInput(w map[string]interface{}, meta interface{}, visu
 		widget.ID = i.(string)
 	}
 	if i, ok := w["column"]; ok {
-		widget.Layout.Column = i.(int)
+		widget.Layout.Column = clampInt(i.(int), 1, 12)
 	}
 	if i, ok := w["height"]; ok {
-		widget.Layout.Height = i.(int)
+		widget.Layout.Height = clampInt(i.(int), 1, 2147483647)
 	}
 	if i, ok := w["row"]; ok {
-		widget.Layout.Row = i.(int)
+		widget.Layout.Row = clampInt(i.(int), 1, 2147483647)
 	}
 	if i, ok := w["width"]; ok {
-		widget.Layout.Width = i.(int)
+		widget.Layout.Width = clampInt(i.(int), 1, 12)
 	}
 	if i, ok := w["title"]; ok {
 		widget.Title = i.(string)
@@ -1604,6 +1615,31 @@ func flattenDashboardPage(in *[]entities.DashboardPage) []interface{} {
 
 				m[widgetType] = append(m[widgetType].([]interface{}), w)
 			}
+		}
+
+		// Sort each widget-type bucket by row then column so that Terraform
+		// state order always matches what the API returns. Without this sort,
+		// same-type widgets written out-of-order in HCL produce perpetual drift
+		// because the API normalises positions and returns them sorted.
+		for k, v := range m {
+			if k == "guid" || k == "name" || k == "description" {
+				continue
+			}
+			wl, ok := v.([]interface{})
+			if !ok || len(wl) < 2 {
+				continue
+			}
+			sort.Slice(wl, func(a, b int) bool {
+				wa := wl[a].(map[string]interface{})
+				wb := wl[b].(map[string]interface{})
+				ra, ca := wa["row"].(int), wa["column"].(int)
+				rb, cb := wb["row"].(int), wb["column"].(int)
+				if ra != rb {
+					return ra < rb
+				}
+				return ca < cb
+			})
+			m[k] = wl
 		}
 
 		out[i] = m
