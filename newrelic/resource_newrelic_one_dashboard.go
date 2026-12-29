@@ -3,6 +3,7 @@ package newrelic
 import (
 	"context"
 	"log"
+	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -73,6 +74,62 @@ func resourceNewRelicOneDashboard() *schema.Resource {
 		},
 		CustomizeDiff: validateDashboardArguments,
 	}
+}
+
+// clampInt returns v clamped to [min, max].
+func clampInt(v, min, max int) int {
+	if v < min {
+		return min
+	}
+	if v > max {
+		return max
+	}
+	return v
+}
+
+// suppressWidgetRowDrift suppresses a plan diff when the config value for row
+// would be normalised to the same value the API already stored. The API clamps
+// row to a minimum of 1, so row=0 (or any negative) is stored as row=1.
+func suppressWidgetRowDrift(_, old, new string, _ *schema.ResourceData) bool {
+	o, err1 := strconv.Atoi(old)
+	n, err2 := strconv.Atoi(new)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return clampInt(n, 1, 2147483647) == o
+}
+
+// suppressWidgetColumnDrift suppresses drift when the config column value would
+// be normalised by the API. The API clamps column to [1, 12].
+func suppressWidgetColumnDrift(_, old, new string, _ *schema.ResourceData) bool {
+	o, err1 := strconv.Atoi(old)
+	n, err2 := strconv.Atoi(new)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return clampInt(n, 1, 12) == o
+}
+
+// suppressWidgetWidthDrift suppresses drift when the config width value would be
+// normalised by the API. The API clamps width to [1, 12].
+func suppressWidgetWidthDrift(_, old, new string, _ *schema.ResourceData) bool {
+	o, err1 := strconv.Atoi(old)
+	n, err2 := strconv.Atoi(new)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return clampInt(n, 1, 12) == o
+}
+
+// suppressWidgetHeightDrift suppresses drift when the config height value would
+// be normalised by the API. The API clamps height to a minimum of 1.
+func suppressWidgetHeightDrift(_, old, new string, _ *schema.ResourceData) bool {
+	o, err1 := strconv.Atoi(old)
+	n, err2 := strconv.Atoi(new)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return clampInt(n, 1, 2147483647) == o
 }
 
 func dashboardVariableSchemaElem() *schema.Resource {
@@ -317,25 +374,26 @@ func dashboardWidgetSchemaBase() map[string]*schema.Schema {
 			Description: "A title for the widget.",
 		},
 		"column": {
-			Type:     schema.TypeInt,
-			Required: true,
+			Type:             schema.TypeInt,
+			Required:         true,
+			DiffSuppressFunc: suppressWidgetColumnDrift,
 		},
 		"height": {
-			Type:         schema.TypeInt,
-			Optional:     true,
-			Default:      3,
-			ValidateFunc: validation.IntAtLeast(1),
+			Type:             schema.TypeInt,
+			Optional:         true,
+			Default:          3,
+			DiffSuppressFunc: suppressWidgetHeightDrift,
 		},
 		"row": {
-			Type:         schema.TypeInt,
-			Required:     true,
-			ValidateFunc: validation.IntAtLeast(1),
+			Type:             schema.TypeInt,
+			Required:         true,
+			DiffSuppressFunc: suppressWidgetRowDrift,
 		},
 		"width": {
-			Type:         schema.TypeInt,
-			Optional:     true,
-			Default:      4,
-			ValidateFunc: validation.IntBetween(1, 12),
+			Type:             schema.TypeInt,
+			Optional:         true,
+			Default:          4,
+			DiffSuppressFunc: suppressWidgetWidthDrift,
 		},
 		"nrql_query": {
 			Type:     schema.TypeList,

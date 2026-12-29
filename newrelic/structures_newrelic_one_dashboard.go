@@ -810,20 +810,16 @@ func expandDashboardWidgetInput(w map[string]interface{}, meta interface{}, visu
 		widget.ID = i.(string)
 	}
 	if i, ok := w["column"]; ok {
-		widget.Layout.Column = i.(int)
+		widget.Layout.Column = clampInt(i.(int), 1, 12)
 	}
 	if i, ok := w["height"]; ok {
-		widget.Layout.Height = i.(int)
+		widget.Layout.Height = clampInt(i.(int), 1, 2147483647)
 	}
 	if i, ok := w["row"]; ok {
-		row := i.(int)
-		if row < 1 {
-			row = 1
-		}
-		widget.Layout.Row = row
+		widget.Layout.Row = clampInt(i.(int), 1, 2147483647)
 	}
 	if i, ok := w["width"]; ok {
-		widget.Layout.Width = i.(int)
+		widget.Layout.Width = clampInt(i.(int), 1, 12)
 	}
 	if i, ok := w["title"]; ok {
 		widget.Title = i.(string)

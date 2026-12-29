@@ -571,21 +571,21 @@ func TestFlattenDashboardPage_SortsWidgetsByRowColumn(t *testing.T) {
 			Name: "Test Page",
 			Widgets: []entities.DashboardWidget{
 				{
-					ID:    "widget-billboard-A",
-					Title: "Billboard A",
-					Layout: entities.DashboardWidgetLayout{Row: 3, Column: 1, Height: 3, Width: 4},
+					ID:            "widget-billboard-A",
+					Title:         "Billboard A",
+					Layout:        entities.DashboardWidgetLayout{Row: 3, Column: 1, Height: 3, Width: 4},
 					Visualization: entities.DashboardWidgetVisualization{ID: "viz.billboard"},
 				},
 				{
-					ID:    "widget-billboard-B",
-					Title: "Billboard B",
-					Layout: entities.DashboardWidgetLayout{Row: 1, Column: 1, Height: 3, Width: 4},
+					ID:            "widget-billboard-B",
+					Title:         "Billboard B",
+					Layout:        entities.DashboardWidgetLayout{Row: 1, Column: 1, Height: 3, Width: 4},
 					Visualization: entities.DashboardWidgetVisualization{ID: "viz.billboard"},
 				},
 				{
-					ID:    "widget-line-C",
-					Title: "Line C",
-					Layout: entities.DashboardWidgetLayout{Row: 2, Column: 1, Height: 3, Width: 4},
+					ID:            "widget-line-C",
+					Title:         "Line C",
+					Layout:        entities.DashboardWidgetLayout{Row: 2, Column: 1, Height: 3, Width: 4},
 					Visualization: entities.DashboardWidgetVisualization{ID: "viz.line"},
 				},
 			},
@@ -622,15 +622,15 @@ func TestFlattenDashboardPage_SameTiebreakByColumn(t *testing.T) {
 			Name: "Test Page",
 			Widgets: []entities.DashboardWidget{
 				{
-					ID:    "bar-right",
-					Title: "Bar Right",
-					Layout: entities.DashboardWidgetLayout{Row: 1, Column: 7, Height: 3, Width: 5},
+					ID:            "bar-right",
+					Title:         "Bar Right",
+					Layout:        entities.DashboardWidgetLayout{Row: 1, Column: 7, Height: 3, Width: 5},
 					Visualization: entities.DashboardWidgetVisualization{ID: "viz.bar"},
 				},
 				{
-					ID:    "bar-left",
-					Title: "Bar Left",
-					Layout: entities.DashboardWidgetLayout{Row: 1, Column: 1, Height: 3, Width: 6},
+					ID:            "bar-left",
+					Title:         "Bar Left",
+					Layout:        entities.DashboardWidgetLayout{Row: 1, Column: 1, Height: 3, Width: 6},
 					Visualization: entities.DashboardWidgetVisualization{ID: "viz.bar"},
 				},
 			},
@@ -658,15 +658,15 @@ func TestFlattenDashboardPage_AlreadySorted(t *testing.T) {
 			Name: "Test Page",
 			Widgets: []entities.DashboardWidget{
 				{
-					ID:    "line-1",
-					Title: "Line 1",
-					Layout: entities.DashboardWidgetLayout{Row: 1, Column: 1, Height: 3, Width: 6},
+					ID:            "line-1",
+					Title:         "Line 1",
+					Layout:        entities.DashboardWidgetLayout{Row: 1, Column: 1, Height: 3, Width: 6},
 					Visualization: entities.DashboardWidgetVisualization{ID: "viz.line"},
 				},
 				{
-					ID:    "line-2",
-					Title: "Line 2",
-					Layout: entities.DashboardWidgetLayout{Row: 2, Column: 1, Height: 3, Width: 6},
+					ID:            "line-2",
+					Title:         "Line 2",
+					Layout:        entities.DashboardWidgetLayout{Row: 2, Column: 1, Height: 3, Width: 6},
 					Visualization: entities.DashboardWidgetVisualization{ID: "viz.line"},
 				},
 			},
@@ -744,4 +744,143 @@ func TestExpandDashboardWidgetInput_PositiveRowUnchanged(t *testing.T) {
 	widget, _, err := expandDashboardWidgetInput(w, nil, "viz.billboard")
 	assert.NoError(t, err)
 	assert.Equal(t, 5, widget.Layout.Row, "row must not be modified when positive")
+}
+
+// TestExpandDashboardWidgetInput_ColumnZeroClampedToOne verifies col=0 is clamped to 1.
+func TestExpandDashboardWidgetInput_ColumnZeroClampedToOne(t *testing.T) {
+	w := map[string]interface{}{
+		"id": "", "row": 1, "column": 0, "height": 3, "width": 4, "title": "t",
+	}
+	widget, _, err := expandDashboardWidgetInput(w, nil, "viz.billboard")
+	assert.NoError(t, err)
+	assert.Equal(t, 1, widget.Layout.Column, "column=0 must be clamped to 1")
+}
+
+// TestExpandDashboardWidgetInput_ColumnNegativeClampedToOne verifies negative col is clamped to 1.
+func TestExpandDashboardWidgetInput_ColumnNegativeClampedToOne(t *testing.T) {
+	w := map[string]interface{}{
+		"id": "", "row": 1, "column": -5, "height": 3, "width": 4, "title": "t",
+	}
+	widget, _, err := expandDashboardWidgetInput(w, nil, "viz.billboard")
+	assert.NoError(t, err)
+	assert.Equal(t, 1, widget.Layout.Column, "negative column must be clamped to 1")
+}
+
+// TestExpandDashboardWidgetInput_ColumnOverMaxClamped verifies col>12 is clamped to 12.
+func TestExpandDashboardWidgetInput_ColumnOverMaxClamped(t *testing.T) {
+	w := map[string]interface{}{
+		"id": "", "row": 1, "column": 15, "height": 3, "width": 4, "title": "t",
+	}
+	widget, _, err := expandDashboardWidgetInput(w, nil, "viz.billboard")
+	assert.NoError(t, err)
+	assert.Equal(t, 12, widget.Layout.Column, "column=15 must be clamped to 12")
+}
+
+// TestExpandDashboardWidgetInput_WidthZeroClampedToOne verifies width=0 is clamped to 1.
+func TestExpandDashboardWidgetInput_WidthZeroClampedToOne(t *testing.T) {
+	w := map[string]interface{}{
+		"id": "", "row": 1, "column": 1, "height": 3, "width": 0, "title": "t",
+	}
+	widget, _, err := expandDashboardWidgetInput(w, nil, "viz.billboard")
+	assert.NoError(t, err)
+	assert.Equal(t, 1, widget.Layout.Width, "width=0 must be clamped to 1")
+}
+
+// TestExpandDashboardWidgetInput_WidthOverMaxClamped verifies width>12 is clamped to 12.
+func TestExpandDashboardWidgetInput_WidthOverMaxClamped(t *testing.T) {
+	w := map[string]interface{}{
+		"id": "", "row": 1, "column": 1, "height": 3, "width": 13, "title": "t",
+	}
+	widget, _, err := expandDashboardWidgetInput(w, nil, "viz.billboard")
+	assert.NoError(t, err)
+	assert.Equal(t, 12, widget.Layout.Width, "width=13 must be clamped to 12")
+}
+
+// TestExpandDashboardWidgetInput_HeightZeroClampedToOne verifies height=0 is clamped to 1.
+func TestExpandDashboardWidgetInput_HeightZeroClampedToOne(t *testing.T) {
+	w := map[string]interface{}{
+		"id": "", "row": 1, "column": 1, "height": 0, "width": 4, "title": "t",
+	}
+	widget, _, err := expandDashboardWidgetInput(w, nil, "viz.billboard")
+	assert.NoError(t, err)
+	assert.Equal(t, 1, widget.Layout.Height, "height=0 must be clamped to 1")
+}
+
+// TestSuppressWidgetRowDrift verifies row DiffSuppressFunc behaviour.
+func TestSuppressWidgetRowDrift(t *testing.T) {
+	cases := []struct {
+		old, new string
+		want     bool
+		desc     string
+	}{
+		{"1", "0", true, "row=0 normalises to 1 — suppress"},
+		{"1", "-1", true, "negative row normalises to 1 — suppress"},
+		{"1", "1", true, "row=1 unchanged — suppress (no diff)"},
+		{"2", "2", true, "row=2 unchanged — suppress"},
+		{"1", "2", false, "row 2→1 is a real change — don't suppress"},
+		{"2", "1", false, "row 1→2 is a real change — don't suppress"},
+		{"999", "999", true, "large row unchanged — suppress"},
+		{"", "1", false, "empty old — don't suppress"},
+	}
+	for _, tc := range cases {
+		got := suppressWidgetRowDrift("", tc.old, tc.new, nil)
+		assert.Equal(t, tc.want, got, tc.desc)
+	}
+}
+
+// TestSuppressWidgetColumnDrift verifies column DiffSuppressFunc behaviour.
+func TestSuppressWidgetColumnDrift(t *testing.T) {
+	cases := []struct {
+		old, new string
+		want     bool
+		desc     string
+	}{
+		{"1", "0", true, "col=0 normalises to 1 — suppress"},
+		{"1", "-3", true, "negative col normalises to 1 — suppress"},
+		{"12", "15", true, "col=15 normalises to 12 — suppress"},
+		{"12", "13", true, "col=13 normalises to 12 — suppress"},
+		{"5", "5", true, "col=5 unchanged — suppress"},
+		{"5", "6", false, "col change 6→5 is real — don't suppress"},
+		{"1", "2", false, "col change 2→1 is real — don't suppress"},
+	}
+	for _, tc := range cases {
+		got := suppressWidgetColumnDrift("", tc.old, tc.new, nil)
+		assert.Equal(t, tc.want, got, tc.desc)
+	}
+}
+
+// TestSuppressWidgetWidthDrift verifies width DiffSuppressFunc behaviour.
+func TestSuppressWidgetWidthDrift(t *testing.T) {
+	cases := []struct {
+		old, new string
+		want     bool
+		desc     string
+	}{
+		{"1", "0", true, "width=0 normalises to 1 — suppress"},
+		{"12", "13", true, "width=13 normalises to 12 — suppress"},
+		{"4", "4", true, "width=4 unchanged — suppress"},
+		{"4", "6", false, "width change 6→4 is real — don't suppress"},
+	}
+	for _, tc := range cases {
+		got := suppressWidgetWidthDrift("", tc.old, tc.new, nil)
+		assert.Equal(t, tc.want, got, tc.desc)
+	}
+}
+
+// TestSuppressWidgetHeightDrift verifies height DiffSuppressFunc behaviour.
+func TestSuppressWidgetHeightDrift(t *testing.T) {
+	cases := []struct {
+		old, new string
+		want     bool
+		desc     string
+	}{
+		{"1", "0", true, "height=0 normalises to 1 — suppress"},
+		{"1", "-2", true, "negative height normalises to 1 — suppress"},
+		{"3", "3", true, "height=3 unchanged — suppress"},
+		{"3", "4", false, "height change 4→3 is real — don't suppress"},
+	}
+	for _, tc := range cases {
+		got := suppressWidgetHeightDrift("", tc.old, tc.new, nil)
+		assert.Equal(t, tc.want, got, tc.desc)
+	}
 }
