@@ -64,6 +64,7 @@ func resourceNewRelicEntityTags() *schema.Resource {
 				},
 			},
 		},
+		CustomizeDiff: validateEntityTagsAreEditable,
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(180 * time.Second),
 		},
@@ -76,6 +77,10 @@ func resourceNewRelicEntityTagsCreate(ctx context.Context, d *schema.ResourceDat
 
 	guid := common.EntityGUID(d.Get("guid").(string))
 	tags := expandEntityTags(d.Get("tag").(*schema.Set).List())
+
+	if diags := ensureEntityTagsAreEditable(ctx, client, string(guid), tags); diags.HasError() {
+		return diags
+	}
 
 	res, err := client.Entities.TaggingAddTagsToEntityWithContext(ctx, guid, tags)
 	if err != nil {
@@ -149,6 +154,11 @@ func resourceNewRelicEntityTagsUpdate(ctx context.Context, d *schema.ResourceDat
 	log.Printf("[INFO] Updating New Relic entity tags for entity guid %s", d.Id())
 
 	tags := expandEntityTags(d.Get("tag").(*schema.Set).List())
+
+	if diags := ensureEntityTagsAreEditable(ctx, client, d.Id(), tags); diags.HasError() {
+		return diags
+	}
+
 	res, err := client.Entities.TaggingReplaceTagsOnEntityWithContext(ctx, common.EntityGUID(d.Id()), tags)
 	if err != nil {
 		return diag.FromErr(err)

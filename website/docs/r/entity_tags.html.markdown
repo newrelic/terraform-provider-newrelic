@@ -86,9 +86,11 @@ The following arguments are supported:
 All nested `tag` blocks support the following common arguments:
 
   * `key` - (Required) The key of the tag.
-
--> **NOTE:** One should not use reserved (immutable) keys with this resource. It is recommended to choose unique and descriptive keys which do not conflict with existing reserved keys.
   * `values` - (Required) The tag values.
+
+-> **NOTE:** Tag keys that hold read-only values cannot be managed with this resource. Read-only values are set by New Relic or by an agent, for example the system tags of an entity, or the APM agent labels configured through an agent's `labels` setting, which the New Relic UI shows without a delete control. They are preserved and must not be modified, so a configuration that uses such a key fails with an error naming the key and its read-only values before anything is changed, and keys reserved by New Relic (such as `account`) are rejected the same way. Choose unique and descriptive keys that do not conflict with the tags already on the entity.
+
+~> **WARNING:** The read-only values of a newly created entity can take several seconds to appear (for example the system tags of a Synthetics monitor). If a read-only value is not visible yet when the tags are written, the key is rejected by the next `terraform plan` or `terraform apply`, which is the same error as above.
 
 ## Import
 
