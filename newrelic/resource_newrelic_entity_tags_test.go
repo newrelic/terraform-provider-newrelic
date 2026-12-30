@@ -65,6 +65,26 @@ func TestAccNewRelicEntityTags_Basic(t *testing.T) {
 	})
 }
 
+// A key holding a read-only value (here the agent-reported language of the APM entity) must be rejected up front, not
+// written and then reported as missing after the retry timeout. The API itself accepts a value under this key, so this
+// check is what protects the read-only value.
+func TestAccNewRelicEntityTags_ReadOnlyKeyIsRejected(t *testing.T) {
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    testAccProviders,
+		CheckDestroy: testAccCheckNewRelicEntityTagsDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config:      testAccNewRelicEntityTagsConfig(testAccExpectedApplicationName, "language", "custom-language"),
+				ExpectError: regexp.MustCompile(`read-only value\(s\)`),
+				PreConfig: func() {
+					time.Sleep(10 * time.Second)
+				},
+			},
+		},
+	})
+}
+
 func testAccCheckNewRelicEntityTagsDestroy(s *terraform.State) error {
 	client := testAccProvider.Meta().(*ProviderConfig).NewClient
 	for _, r := range s.RootModule().Resources {
